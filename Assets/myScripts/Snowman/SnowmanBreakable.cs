@@ -23,6 +23,8 @@ public sealed class SnowmanBreakable : MonoBehaviour
     [SerializeField, Range(0f, 60f)] private float randomAngle = 25f;
     [SerializeField, Min(0f)] private float spin = 1f;
     [SerializeField, Min(0f)] private float maxPieceSpeed = 25f;
+    [SerializeField] private AudioClip impactSound;
+    [SerializeField, Range(0f, 1f)] private float impactSoundVolume = 1f;
 
     [Header("Disappearance")]
     [SerializeField, Min(0f)] private float crumbleDelay = 2f;
@@ -122,6 +124,9 @@ public sealed class SnowmanBreakable : MonoBehaviour
 
         if (appearRoutine != null) StopCoroutine(appearRoutine);
         transform.localScale = fullScale;
+
+        if (impactSound != null && impactSoundVolume > 0f)
+            AudioSource.PlayClipAtPoint(impactSound, impactPoint, impactSoundVolume);
 
         Collider[] carColliders = System.Array.Empty<Collider>();
         if (carCollider != null)

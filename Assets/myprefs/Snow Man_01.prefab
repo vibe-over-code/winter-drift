@@ -573,8 +573,8 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 13.708183, y: 5.118607, z: -115.28979}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_LocalScale: {x: 0.5, y: 0.5, z: 0.5}
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 364285265990476575}
   - {fileID: 576646062996726641}
@@ -603,8 +603,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 2.901698, y: 8.494365, z: 2.6928558}
+  m_Center: {x: -0.14540339, y: -0.923419, z: -0.101760864}
 --- !u!114 &2726420437722226518
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -624,12 +624,17 @@ MonoBehaviour:
   - {fileID: 5024342869920482383}
   - {fileID: 9193113309876314327}
   - {fileID: 4722026357806238839}
-  impactEffects: []
-  crumbleEffects: []
+  playSpawnEffect: 1
+  spawnDuration: 0.45
   minimumImpactSpeed: 2
-  explosionForce: 3
-  upwardForce: 0.4
-  randomTorque: 1.5
+  speedTransfer: 0.9
+  scatter: 0.35
+  lift: 0.3
+  randomAngle: 25
+  spin: 1
+  maxPieceSpeed: 25
+  impactSound: {fileID: 8300000, guid: 30c7c4398ae3f134da71a5d0801a7606, type: 3}
+  impactSoundVolume: 1
   crumbleDelay: 2
   crumbleDuration: 0.7
 --- !u!1 &7633257582491751737
