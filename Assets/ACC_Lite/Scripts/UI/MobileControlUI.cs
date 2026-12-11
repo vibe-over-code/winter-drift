@@ -1,55 +1,20 @@
-﻿using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.UI;
+﻿using UnityEngine;
 
-/// <summary>
-/// Mobile input arrows.
-/// </summary>
+/// <summary>On-screen mobile steering, throttle, reverse and handbrake.</summary>
 public class MobileControlUI : MonoBehaviour
 {
+    [SerializeField] private CustomButton TurnLeftButton;
+    [SerializeField] private CustomButton TurnRigthButton;
+    [SerializeField] private CustomButton AccelerationButton;
+    [SerializeField] private CustomButton DecelerationButton;
+    [SerializeField] private CustomButton HandBrakeButton;
 
-	[SerializeField] CustomButton TurnLeftButton;
-	[SerializeField] CustomButton TurnRigthButton;
-	[SerializeField] CustomButton AccelerationButton;
-	[SerializeField] CustomButton DecelerationButton;
+    private bool LeftPressed => TurnLeftButton != null && TurnLeftButton.ButtonIsPressed;
+    private bool RightPressed => TurnRigthButton != null && TurnRigthButton.ButtonIsPressed;
+    private bool AccelerationPressed => AccelerationButton != null && AccelerationButton.ButtonIsPressed;
+    private bool DecelerationPressed => DecelerationButton != null && DecelerationButton.ButtonIsPressed;
+    public bool HandBrakePressed => HandBrakeButton != null && HandBrakeButton.ButtonIsPressed;
 
-	bool LeftPressed { get { return TurnLeftButton.ButtonIsPressed; } }
-	bool RightPressed { get { return TurnRigthButton.ButtonIsPressed; } }
-	bool AccelerationPressed { get { return AccelerationButton.ButtonIsPressed; } }
-	bool DecelerationPressed { get { return DecelerationButton.ButtonIsPressed; } }
-	public bool ControlInUse { get { return LeftPressed || RightPressed || AccelerationPressed || DecelerationPressed; } }
-
-	public float GetHorizontalAxis
-	{
-		get
-		{
-			if (LeftPressed)
-			{
-				return -1;
-			}
-			else if (RightPressed)
-			{
-				return 1;
-			}
-			return 0;
-		}
-	}
-
-	public float GetVerticalAxis
-	{
-		get
-		{
-			if (AccelerationPressed)
-			{
-				return 1;
-			}
-			else if (DecelerationPressed)
-			{
-				return -1;
-			}
-			return 0;
-		}
-	}
+    public float GetHorizontalAxis => (RightPressed ? 1f : 0f) - (LeftPressed ? 1f : 0f);
+    public float GetVerticalAxis => (AccelerationPressed ? 1f : 0f) - (DecelerationPressed ? 1f : 0f);
 }

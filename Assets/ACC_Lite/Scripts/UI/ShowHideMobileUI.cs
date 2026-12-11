@@ -1,29 +1,16 @@
-﻿using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
+/// <summary>Mobile UI stays enabled in the editor so touch controls can be tested.</summary>
 public class ShowHideMobileUI : MonoBehaviour
 {
-    [SerializeField] GameObject MobileUI;
-    [SerializeField] GameObject PcConcoleUI;
+    [SerializeField] private GameObject MobileUI;
+    [SerializeField] private GameObject PcConcoleUI;
 
-    public static bool IsMobilePlatform
+    private void Start()
     {
-        get
-        {
-#if UNITY_EDITOR
-
-            return UnityEditor.EditorUserBuildSettings.activeBuildTarget == UnityEditor.BuildTarget.Android ||
-                UnityEditor.EditorUserBuildSettings.activeBuildTarget == UnityEditor.BuildTarget.iOS;
-#else
-                return Application.isMobilePlatform;
-#endif
-        }
-    }
-
-    void Start()
-    {
-        MobileUI.SetActive (IsMobilePlatform);
-        PcConcoleUI.SetActive (!IsMobilePlatform);
+        if (MobileUI != null)
+            MobileUI.SetActive(true);
+        if (PcConcoleUI != null)
+            PcConcoleUI.SetActive(false);
     }
 }
