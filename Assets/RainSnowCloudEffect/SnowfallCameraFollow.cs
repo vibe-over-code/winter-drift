@@ -36,10 +36,14 @@ public sealed class SnowfallCameraFollow : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (targetCamera == null)
-            targetCamera = Camera.main;
+        // The game can switch between cameras at runtime; follow the active one.
+        Camera activeCamera = Camera.main;
+        if (activeCamera != null)
+            targetCamera = activeCamera;
+        else if (targetCamera == null || !targetCamera.isActiveAndEnabled)
+            targetCamera = FindObjectOfType<Camera>();
 
-        if (targetCamera == null) return;
+        if (targetCamera == null || !targetCamera.isActiveAndEnabled) return;
 
         Vector3 position = transform.position;
         position.x = targetCamera.transform.position.x;

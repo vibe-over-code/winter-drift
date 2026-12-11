@@ -51,6 +51,8 @@
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -90,6 +92,18 @@
                 half ndotl = saturate(dot(normal, light.direction));
                 half3 ambient = SampleSH(normal);
                 half3 color = tex.rgb * (ambient + light.color * ndotl * light.shadowAttenuation);
+
+                #if defined(_ADDITIONAL_LIGHTS)
+                    uint additionalLightsCount = GetAdditionalLightsCount();
+                    for (uint lightIndex = 0u; lightIndex < additionalLightsCount; ++lightIndex)
+                    {
+                        Light additionalLight = GetAdditionalLight(lightIndex, input.positionWS);
+                        half additionalNdotL = saturate(dot(normal, additionalLight.direction));
+                        color += tex.rgb * additionalLight.color * additionalNdotL
+                               * additionalLight.distanceAttenuation * additionalLight.shadowAttenuation;
+                    }
+                #endif
+
                 float noise = HashSnow(floor(input.positionOS * _NoiseScale));
                 float threshold = _DissolveAmount * 1.15 - 0.075;
                 float edge = 1.0 - smoothstep(0.0, _EdgeWidth, noise - threshold);
