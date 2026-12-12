@@ -3,6 +3,9 @@ using System.Linq;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.VFX;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// Base class game controller.
@@ -11,7 +14,12 @@ public class GameController :MonoBehaviour
 {
 	[SerializeField] KeyCode NextCarKey = KeyCode.N;
 	[SerializeField] UnityEngine.UI.Button NextCarButton;
+	[SerializeField] bool DisableAllVfxExceptSnowmen = false;
+	[SerializeField] bool DisableAllDynamicShadows = false;
+	[SerializeField] bool OptimizeAllParticleSystems = false;
+	[SerializeField, Range(0.5f, 1f)] float UrpRenderScale = 0.7f;
 	public static GameController Instance;
+	public static bool ParticleOptimizationEnabled => Instance != null && Instance.OptimizeAllParticleSystems;
 	public static CarController PlayerCar { get { return Instance.m_PlayerCar; } }
 	public static bool RaceIsStarted { get { return true; } }
 	public static bool RaceIsEnded { get { return false; } }
@@ -22,8 +30,13 @@ public class GameController :MonoBehaviour
 
 	protected virtual void Awake ()
 	{
+        Application.targetFrameRate = 60;
 
-		Instance = this;
+        Instance = this;
+		ApplyVfxMode();
+		ApplyShadowMode();
+		ApplyParticleOptimization();
+		ApplyRenderScale();
 
 		//Find all cars in current game.
 		Cars.AddRange (GameObject.FindObjectsOfType<CarController> ());
@@ -56,6 +69,66 @@ public class GameController :MonoBehaviour
         {
 			NextCarButton.onClick.AddListener (NextCar);
 		}
+	}
+
+	private void ApplyVfxMode()
+	{
+		if (!DisableAllVfxExceptSnowmen) return;
+
+		foreach (VisualEffect effect in FindObjectsOfType<VisualEffect>(true))
+			if (!IsSnowmanEffect(effect.transform))
+				effect.enabled = false;
+
+		foreach (ParticleSystem particles in FindObjectsOfType<ParticleSystem>(true))
+			if (!IsSnowmanEffect(particles.transform))
+				particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+	}
+
+	private static bool IsSnowmanEffect(Transform effectTransform)
+	{
+		for (Transform current = effectTransform; current != null; current = current.parent)
+			if (current.name.IndexOf("Snowman", StringComparison.OrdinalIgnoreCase) >= 0 ||
+				current.name.IndexOf("SnowFX", StringComparison.OrdinalIgnoreCase) >= 0)
+				return true;
+
+		return false;
+	}
+
+	private void ApplyShadowMode()
+	{
+		if (!DisableAllDynamicShadows) return;
+
+		QualitySettings.shadows = UnityEngine.ShadowQuality.Disable;
+		foreach (Light lightSource in FindObjectsOfType<Light>(true))
+			lightSource.shadows = LightShadows.None;
+	}
+
+	private void ApplyParticleOptimization()
+	{
+		if (!OptimizeAllParticleSystems) return;
+
+		foreach (ParticleSystem particles in FindObjectsOfType<ParticleSystem>(true))
+		{
+			var main = particles.main;
+			main.maxParticles = Mathf.Max(1, Mathf.RoundToInt(main.maxParticles * 0.25f));
+			main.startSizeMultiplier *= 0.65f;
+
+			var emission = particles.emission;
+			emission.rateOverTimeMultiplier *= 0.4f;
+			emission.rateOverDistanceMultiplier *= 0.4f;
+
+			var renderer = particles.GetComponent<ParticleSystemRenderer>();
+			if (renderer == null) continue;
+			renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+			renderer.receiveShadows = false;
+			renderer.sortMode = ParticleSystemSortMode.None;
+		}
+	}
+
+	private void ApplyRenderScale()
+	{
+		if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urpAsset)
+			urpAsset.renderScale = UrpRenderScale;
 	}
 
 	void Update () 

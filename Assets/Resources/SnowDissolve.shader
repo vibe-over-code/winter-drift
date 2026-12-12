@@ -127,6 +127,11 @@
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
+            // Explicit declarations required by newer URP versions for
+            // custom punctual-light shadow caster passes.
+            float3 _LightDirection;
+            float3 _LightPosition;
+
             struct ShadowAttributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
             struct ShadowVaryings { float4 positionHCS : SV_POSITION; float3 positionOS : TEXCOORD0; };
 

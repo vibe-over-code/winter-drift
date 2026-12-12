@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -10,11 +10,11 @@ using UnityEngine;
 public class CameraController :Singleton<CameraController>
 {
 
-	[SerializeField] KeyCode SetCameraKey = KeyCode.C;                              //Set next camore on PC hotkey.
+	[SerializeField] KeyCode SetCameraKey = KeyCode.None;                              //Set next camore on PC hotkey.
 	[SerializeField] UnityEngine.UI.Button NextCameraButton;
 	[SerializeField] List<CameraPreset> CamerasPreset = new List<CameraPreset>();   //Camera presets
 
-	int ActivePresetIndex = 0;
+	int ActivePresetIndex = 3;
 	CameraPreset ActivePreset;
 
 	CarController TargetCar { get { return GameController.PlayerCar; } }

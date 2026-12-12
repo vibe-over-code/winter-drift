@@ -292,7 +292,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   dontDestroyOnLoad: 0
-  SetCameraKey: 99
+  SetCameraKey: 0
   NextCameraButton: {fileID: 0}
   CamerasPreset:
   - CameraHolder: {fileID: 4806209191774628}

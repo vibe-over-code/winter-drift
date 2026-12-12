@@ -82,6 +82,7 @@ public static class SnowFX
 
     private static void EmitChunk(Vector3 position, Vector3 velocity, float particleSize, float lifetime)
     {
+        if (GameController.ParticleOptimizationEnabled) particleSize *= 0.65f;
         var p = new ParticleSystem.EmitParams
         {
             position = position,
@@ -97,6 +98,7 @@ public static class SnowFX
 
     private static void EmitPuff(Vector3 position, Vector3 velocity, float particleSize, float lifetime)
     {
+        if (GameController.ParticleOptimizationEnabled) particleSize *= 0.65f;
         var p = new ParticleSystem.EmitParams
         {
             position = position,
@@ -178,6 +180,8 @@ public static class SnowFX
         main.loop = true;
         main.startSpeed = 0f;
         main.maxParticles = maxParticles;
+        if (GameController.ParticleOptimizationEnabled)
+            main.maxParticles = Mathf.Max(1, Mathf.RoundToInt(maxParticles * 0.25f));
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
 
