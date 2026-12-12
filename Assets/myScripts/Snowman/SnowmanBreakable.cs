@@ -131,6 +131,11 @@ public sealed class SnowmanBreakable : MonoBehaviour
     {
         if (broken) return;
         broken = true;
+        if (carCollider != null)
+        {
+            CarController car = carCollider.GetComponentInParent<CarController>();
+            if (car != null) DriftScoreManager.RegisterSnowmanHit(car);
+        }
 
         if (appearRoutine != null) StopCoroutine(appearRoutine);
         transform.localScale = fullScale;

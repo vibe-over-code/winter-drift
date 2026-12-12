@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -80,7 +80,8 @@ public class CarController :MonoBehaviour
 
 	public float CurrentMaxSlip { get; private set; }						//Max slip of all wheels.
 	public int CurrentMaxSlipWheelIndex { get; private set; }				//Max slip wheel index.
-	public float CurrentSpeed { get; private set; }							//Speed, magnitude of velocity.
+	public float CurrentSpeed { get; private set; }
+	public float DriftDuration { get; private set; }							//Speed, magnitude of velocity.
 	public float SpeedInHour { get { return CurrentSpeed * C.KPHMult; } }
 	public int CarDirection { get { return CurrentSpeed < 1 ? 0 : (VelocityAngle < 90 && VelocityAngle > -90 ? 1 : -1); } }
 
@@ -173,6 +174,12 @@ public class CarController :MonoBehaviour
 	{
 
 		CurrentSpeed = RB.linearVelocity.magnitude;
+		if (SpeedInHour >= 20f && Mathf.Abs(VelocityAngle) >= 12f) DriftDuration += Time.fixedDeltaTime;
+		else
+		{
+			DriftDuration = 0f;
+			DriftScoreManager.EndDrift();
+		}
 
 		UpdateSteerAngleLogic ();
 		UpdateRpmAndTorqueLogic ();

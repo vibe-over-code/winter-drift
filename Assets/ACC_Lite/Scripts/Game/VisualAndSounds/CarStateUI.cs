@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,6 +14,7 @@ public class CarStateUI :MonoBehaviour
 	[SerializeField] int UpdateFrameCount = 3;
 	[SerializeField] TextMeshProUGUI SpeedText;
 	[SerializeField] TextMeshProUGUI CurrentGearText;
+	[SerializeField] TextMeshProUGUI ScoreText;
 
 	[SerializeField] RectTransform TahometerArrow;
 	[SerializeField] float MinArrowAngle = 0;
@@ -49,5 +50,6 @@ public class CarStateUI :MonoBehaviour
 	{
 		SpeedText.text = SelectedCar.SpeedInHour.ToString ("000");
 		CurrentGearText.text = SelectedCar.CurrentGear.ToString ();
+		if (ScoreText != null) ScoreText.text = $"SCORE {DriftScoreManager.Score}  x{DriftScoreManager.GetMultiplier(SelectedCar.DriftDuration)}";
 	}
 }
