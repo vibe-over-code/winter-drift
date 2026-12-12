@@ -6,6 +6,8 @@ public sealed class SnowmanSpawner : MonoBehaviour
     [SerializeField] private SnowmanBreakable snowmanPrefab;
     [SerializeField] private Transform[] spawnPoints;
     [SerializeField] private float spawnYOffset = 0f;
+    [SerializeField, Min(0.01f)] private float minSpawnScale = 0.8f;
+    [SerializeField, Min(0.01f)] private float maxSpawnScale = 1.2f;
     [SerializeField, Range(0f, 180f)] private float randomYaw = 180f;
     [SerializeField] private bool spawnOnStart = true;
     [SerializeField, Min(0f)] private float respawnDelay = 0f;
@@ -47,9 +49,11 @@ public sealed class SnowmanSpawner : MonoBehaviour
             Destroy(spawned[index].gameObject);
 
         Transform point = spawnPoints[index];
-        Vector3 spawnPosition = point.position + Vector3.up * spawnYOffset;
+        float sizeMultiplier = Random.Range(minSpawnScale, maxSpawnScale);
+        Vector3 spawnPosition = point.position + Vector3.up * (spawnYOffset * sizeMultiplier);
         Quaternion spawnRotation = point.rotation * Quaternion.Euler(0f, Random.Range(-randomYaw, randomYaw), 0f);
         SnowmanBreakable instance = Instantiate(snowmanPrefab, spawnPosition, spawnRotation);
+        instance.SetSpawnScale(sizeMultiplier);
         spawned[index] = instance;
         respawnAt[index] = 0f;
         return instance;
@@ -58,9 +62,12 @@ public sealed class SnowmanSpawner : MonoBehaviour
     public SnowmanBreakable SpawnAt(Transform point)
     {
         if (snowmanPrefab == null || point == null) return null;
-        Vector3 spawnPosition = point.position + Vector3.up * spawnYOffset;
+        float sizeMultiplier = Random.Range(minSpawnScale, maxSpawnScale);
+        Vector3 spawnPosition = point.position + Vector3.up * (spawnYOffset * sizeMultiplier);
         Quaternion spawnRotation = point.rotation * Quaternion.Euler(0f, Random.Range(-randomYaw, randomYaw), 0f);
-        return Instantiate(snowmanPrefab, spawnPosition, spawnRotation);
+        SnowmanBreakable instance = Instantiate(snowmanPrefab, spawnPosition, spawnRotation);
+        instance.SetSpawnScale(sizeMultiplier);
+        return instance;
     }
 }
 

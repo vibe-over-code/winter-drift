@@ -41,6 +41,7 @@ public sealed class SnowmanBreakable : MonoBehaviour
     private MaterialPropertyBlock propertyBlock;
     private Coroutine appearRoutine;
     private Vector3 fullScale;
+    private Vector3 prefabScale;
     private Vector3 basePoint;
     private float size = 1f;
     private bool broken;
@@ -50,6 +51,7 @@ public sealed class SnowmanBreakable : MonoBehaviour
         snowRenderers = GetComponentsInChildren<Renderer>(true);
         propertyBlock = new MaterialPropertyBlock();
         fullScale = transform.localScale;
+        prefabScale = transform.localScale;
         MeasureSnowman();
         PrepareDissolveMaterials();
         SetDissolve(0f);
@@ -71,6 +73,14 @@ public sealed class SnowmanBreakable : MonoBehaviour
     {
         if (playSpawnEffect && !broken)
             appearRoutine = StartCoroutine(Appear());
+    }
+
+    public void SetSpawnScale(float multiplier)
+    {
+        transform.localScale = prefabScale * multiplier;
+        fullScale = transform.localScale;
+        MeasureSnowman();
+        SetDissolve(0f);
     }
 
     private IEnumerator Appear()
