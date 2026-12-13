@@ -52,6 +52,7 @@
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _FORWARD_PLUS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
@@ -93,15 +94,17 @@
                 half3 ambient = SampleSH(normal);
                 half3 color = tex.rgb * (ambient + light.color * ndotl * light.shadowAttenuation);
 
-                #if defined(_ADDITIONAL_LIGHTS)
+                #if defined(_ADDITIONAL_LIGHTS) || USE_FORWARD_PLUS
+                    InputData inputData = (InputData)0;
+                    inputData.positionWS = input.positionWS;
+                    inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionHCS);
                     uint additionalLightsCount = GetAdditionalLightsCount();
-                    for (uint lightIndex = 0u; lightIndex < additionalLightsCount; ++lightIndex)
-                    {
+                    LIGHT_LOOP_BEGIN(additionalLightsCount)
                         Light additionalLight = GetAdditionalLight(lightIndex, input.positionWS);
                         half additionalNdotL = saturate(dot(normal, additionalLight.direction));
                         color += tex.rgb * additionalLight.color * additionalNdotL
                                * additionalLight.distanceAttenuation * additionalLight.shadowAttenuation;
-                    }
+                    LIGHT_LOOP_END
                 #endif
 
                 float noise = HashSnow(floor(input.positionOS * _NoiseScale));

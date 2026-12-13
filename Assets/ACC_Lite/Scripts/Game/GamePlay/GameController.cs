@@ -30,7 +30,7 @@ public class GameController :MonoBehaviour
 
 	protected virtual void Awake ()
 	{
-        Application.targetFrameRate = 60;
+        Application.targetFrameRate = 90;
 
         Instance = this;
 		ApplyVfxMode();
