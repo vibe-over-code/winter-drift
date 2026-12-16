@@ -222,4 +222,4 @@ QualitySettings:
   m_PerPlatformDefaultQuality:
     Android: 2
     Nintendo Switch 2: 3
-    Standalone: 0
+    Standalone: 3
