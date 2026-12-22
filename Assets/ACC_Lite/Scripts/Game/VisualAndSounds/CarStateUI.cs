@@ -1,55 +1,39 @@
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.UI;
+﻿using UnityEngine;
 using TMPro;
 
-/// <summary>
-/// Only visual on UI logic.
-/// Speedometer, tachometer and current gear information.
-/// </summary>
-public class CarStateUI :MonoBehaviour
+/// <summary>Visual UI logic for speedometer, tachometer and current gear.</summary>
+public class CarStateUI : MonoBehaviour
 {
+    [SerializeField] private int UpdateFrameCount = 3;
+    [SerializeField] private TextMeshProUGUI SpeedText;
+    [SerializeField] private TextMeshProUGUI CurrentGearText;
+    [SerializeField] private TextMeshProUGUI ScoreText;
+    [SerializeField] private RectTransform TahometerArrow;
+    [SerializeField] private float MinArrowAngle = 0;
+    [SerializeField] private float MaxArrowAngle = -315f;
 
-	[SerializeField] int UpdateFrameCount = 3;
-	[SerializeField] TextMeshProUGUI SpeedText;
-	[SerializeField] TextMeshProUGUI CurrentGearText;
-	[SerializeField] TextMeshProUGUI ScoreText;
+    private int currentFrame;
 
-	[SerializeField] RectTransform TahometerArrow;
-	[SerializeField] float MinArrowAngle = 0;
-	[SerializeField] float MaxArrowAngle = -315f;
+    private void Update()
+    {
+        CarController car = GameController.PlayerCar;
+        if (car == null) return;
 
-	int CurrentFrame;
-	CarController SelectedCar { get { return GameController.PlayerCar; } }
+        if (currentFrame >= UpdateFrameCount)
+        {
+            if (SpeedText != null) SpeedText.text = car.SpeedInHour.ToString("000");
+            if (CurrentGearText != null) CurrentGearText.text = car.CurrentGear.ToString();
+            if (ScoreText != null) ScoreText.text = $"SCORE {DriftScoreManager.Score}  x{DriftScoreManager.GetMultiplier(car.DriftDuration)}";
+            currentFrame = 0;
+        }
+        else currentFrame++;
 
-	private void Update ()
-	{
-
-		if (CurrentFrame >= UpdateFrameCount)
-		{
-			UpdateGamePanel ();
-			CurrentFrame = 0;
-		}
-		else
-		{
-			CurrentFrame++;
-		}
-
-		UpdateArrow ();
-	}
-
-	void UpdateArrow ()
-	{
-		var procent = SelectedCar.EngineRPM / SelectedCar.GetMaxRPM;
-		var angle = (MaxArrowAngle - MinArrowAngle) * procent + MinArrowAngle;
-		TahometerArrow.rotation = Quaternion.AngleAxis (angle, Vector3.forward);
-	}
-
-	void UpdateGamePanel ()
-	{
-		SpeedText.text = SelectedCar.SpeedInHour.ToString ("000");
-		CurrentGearText.text = SelectedCar.CurrentGear.ToString ();
-		if (ScoreText != null) ScoreText.text = $"SCORE {DriftScoreManager.Score}  x{DriftScoreManager.GetMultiplier(SelectedCar.DriftDuration)}";
-	}
+        if (TahometerArrow != null)
+        {
+            float maxRpm = car.GetMaxRPM;
+            float percent = maxRpm > 0f ? car.EngineRPM / maxRpm : 0f;
+            float angle = (MaxArrowAngle - MinArrowAngle) * percent + MinArrowAngle;
+            TahometerArrow.rotation = Quaternion.AngleAxis(angle, Vector3.forward);
+        }
+    }
 }

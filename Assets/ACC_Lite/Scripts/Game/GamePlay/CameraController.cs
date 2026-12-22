@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -27,7 +27,7 @@ public class CameraController :Singleton<CameraController>
 	{
 		get
 		{
-			if (GameController == null || TargetCar == null)
+			if (GameController == null || TargetCar == null || ActivePreset == null || TargetCar.RB == null)
 			{
 				return transform.position;
 			}
@@ -51,7 +51,7 @@ public class CameraController :Singleton<CameraController>
 
 	private IEnumerator Start ()
 	{
-		while (GameController == null)
+		while (GameController == null || TargetCar == null)
 		{
 			yield return null;
 		}
@@ -111,3 +111,5 @@ public class CameraController :Singleton<CameraController>
 		public float SetRotationSpeed = 1;              //Change rotation speed.
 	}
 }
+
+

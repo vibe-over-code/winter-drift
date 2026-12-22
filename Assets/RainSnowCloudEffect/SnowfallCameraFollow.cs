@@ -11,9 +11,11 @@ public sealed class SnowfallCameraFollow : MonoBehaviour
         snowSystems = GetComponentsInChildren<ParticleSystem>(true);
         foreach (ParticleSystem system in snowSystems)
         {
+            // Seed settings can only change while the particle system is stopped.
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            system.useAutoRandomSeed = true;
             var main = system.main;
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            system.useAutoRandomSeed = true;
 
             // Give each flake its own gentle drift instead of one shared wind direction.
             if (system.gameObject.name.Contains("Snow_Main") ||
@@ -51,3 +53,4 @@ public sealed class SnowfallCameraFollow : MonoBehaviour
         transform.position = position;
     }
 }
+

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Collections;
 using System.Collections.Generic;
@@ -20,7 +20,7 @@ public class GameController :MonoBehaviour
 	[SerializeField, Range(0.5f, 1f)] float UrpRenderScale = 0.7f;
 	public static GameController Instance;
 	public static bool ParticleOptimizationEnabled => Instance != null && Instance.OptimizeAllParticleSystems;
-	public static CarController PlayerCar { get { return Instance.m_PlayerCar; } }
+	public static CarController PlayerCar { get { return Instance != null ? Instance.m_PlayerCar : null; } }
 	public static bool RaceIsStarted { get { return true; } }
 	public static bool RaceIsEnded { get { return false; } }
 
@@ -28,7 +28,7 @@ public class GameController :MonoBehaviour
 	List<CarController> Cars = new List<CarController>();
 	int CurrentCarIndex = 0;
 
-	protected virtual void Awake ()
+	protected virtual IEnumerator Start ()
 	{
         Application.targetFrameRate = 90;
 
@@ -37,9 +37,12 @@ public class GameController :MonoBehaviour
 		ApplyShadowMode();
 		ApplyParticleOptimization();
 		ApplyRenderScale();
-
-		//Find all cars in current game.
-		Cars.AddRange (GameObject.FindObjectsOfType<CarController> ());
+		// Wait until the garage selector spawns the car after sceneLoaded.
+		while (Cars.Count == 0)
+		{
+			Cars.AddRange (GameObject.FindObjectsOfType<CarController> ());
+			if (Cars.Count == 0) yield return null;
+		}
 		Cars = Cars.OrderBy (c => c.name).ToList();
 
 		foreach (var car in Cars)
@@ -69,6 +72,21 @@ public class GameController :MonoBehaviour
         {
 			NextCarButton.onClick.AddListener (NextCar);
 		}
+		yield break;
+	}
+	public void SetPlayerCar(CarController car)
+	{
+		if (car == null) return;
+		Cars.Clear();
+		Cars.Add(car);
+		CurrentCarIndex = 0;
+		m_PlayerCar = car;
+		var userControl = car.GetComponent<UserControl>();
+		if (userControl == null) userControl = car.gameObject.AddComponent<UserControl>();
+		var audioListener = car.GetComponent<AudioListener>();
+		if (audioListener == null) audioListener = car.gameObject.AddComponent<AudioListener>();
+		userControl.enabled = true;
+		audioListener.enabled = true;
 	}
 
 	private void ApplyVfxMode()
@@ -152,3 +170,10 @@ public class GameController :MonoBehaviour
 		m_PlayerCar.GetComponent<AudioListener> ().enabled = true;
 	}
 }
+
+
+
+
+
+
+
