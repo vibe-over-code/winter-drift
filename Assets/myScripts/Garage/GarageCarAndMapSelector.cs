@@ -2,16 +2,16 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// <summary>Wire the three UI buttons to PreviousCar, NextCar and Play.</summary>
+/// <summary>Car selector and entry point for the map selection panel.</summary>
 public sealed class GarageCarAndMapSelector : MonoBehaviour
 {
     [Header("Cars")]
     [SerializeField] private GameObject[] carPrefabs;
     [SerializeField] private Transform previewPoint;
 
-    [Header("Maps")]
-    [SerializeField] private string[] mapSceneNames;
-    [SerializeField] private bool randomMap;
+    [Header("Map Selection")]
+    [SerializeField] private MapSelectionPanel mapSelectionPanel;
+
     [SerializeField] private string spawnObjectName = "spawncar";
 
     private int carIndex;
@@ -46,14 +46,19 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
             Debug.LogError("Garage selector: назначь префабы машин в Inspector.", this);
             return;
         }
-        if (mapSceneNames == null || mapSceneNames.Length == 0)
+        if (mapSelectionPanel == null)
         {
-            Debug.LogError("Garage selector: добавь имя сцены карты в Inspector.", this);
+            Debug.LogError("Garage selector: MapSelectionPanel is not present in the scene.", this);
             return;
         }
 
-        int index = randomMap ? Random.Range(0, mapSceneNames.Length) : 0;
-        string sceneName = mapSceneNames[index];
+        mapSelectionPanel.Open(LoadSelectedMap);
+    }
+
+    private void LoadSelectedMap(MapDefinition map)
+    {
+        if (map == null) return;
+        string sceneName = map.sceneName;
         if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
         {
             Debug.LogError($"Garage selector: сцена '{sceneName}' недоступна. Добавь её в Build Settings / Build Profiles.", this);

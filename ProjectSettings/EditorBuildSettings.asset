@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/ACC_Lite/Scenes/Demo.unity
     guid: 9789e29865be3414080f478abfc4aa71
+  - enabled: 1
+    path: Assets/Scenes/second.unity
+    guid: 078fdbf9b04451f4185b7694e99cdc80
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0
