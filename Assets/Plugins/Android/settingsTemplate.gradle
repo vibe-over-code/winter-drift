@@ -1,0 +1,40 @@
+pluginManagement {
+    repositories {
+        **ARTIFACTORYREPOSITORY**
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+    }
+}
+
+include ':launcher', ':unityLibrary'
+**INCLUDES**
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        **ARTIFACTORYREPOSITORY**
+        google()
+        mavenCentral()
+        maven {
+            url 'https://ads.maven.yandex.net/'
+            content {
+                includeGroup 'com.yandex.android'
+                includeGroupByRegex 'com.yandex.ads.*'
+            }
+        }
+// Android Resolver Repos Start
+        def unityProjectPath = $/file:///**DIR_UNITYPROJECT**/$.replace("\\", "/")
+        maven {
+            url "https://ads.maven.yandex.net/" // Assets/YandexMobileAds/Editor/YandexMobileadsDependencies.xml:8
+        }
+        maven {
+            url "https://maven.google.com/" // Assets/YandexMobileAds/Editor/YandexMobileadsDependencies.xml:13, Assets/YandexMobileAds/Editor/YandexMobileadsDependencies.xml:18, Assets/YandexMobileAds/Editor/YandexMobileadsDependencies.xml:8
+        }
+        mavenLocal()
+// Android Resolver Repos End
+        flatDir {
+            dirs "${project(':unityLibrary').projectDir}/libs"
+        }
+    }
+}

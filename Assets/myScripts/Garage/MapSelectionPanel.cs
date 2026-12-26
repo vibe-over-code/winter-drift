@@ -17,6 +17,14 @@ public sealed class MapSelectionPanel : MonoBehaviour
     [SerializeField] private TMP_Text titleText;
     [SerializeField] private TMP_Text descriptionText;
 
+    [Header("Shop UI - assign in Inspector")]
+    [SerializeField] private TMP_Text pointsText;
+    [SerializeField] private TMP_Text priceText;
+    [SerializeField] private TMP_Text shopMessageText;
+    [SerializeField] private Button buyButton;
+    [SerializeField] private Button rewardedButton;
+    [SerializeField] private Button resetPointsButton;
+
     [Header("Hide while map picker is open")]
     [SerializeField] private GameObject[] objectsToHideWhileOpen;
 
@@ -29,9 +37,54 @@ public sealed class MapSelectionPanel : MonoBehaviour
     private Action<MapDefinition> onConfirmed;
     private bool[] hiddenObjectsPreviousState;
 
+    public MapDefinition SelectedMap => GetSelectedMap();
+
+    public void BuySelectedMap()
+    {
+        bool purchased = DriftScoreManager.PurchaseMap(GetSelectedMap());
+        if (!purchased)
+        {
+            if (shopMessageText != null) shopMessageText.text = "Не хватает очков. Посмотрите рекламу, чтобы получить очки.";
+            if (rewardedButton != null)
+            {
+                rewardedButton.gameObject.SetActive(true);
+                SetButtonText(rewardedButton, "Смотреть рекламу");
+            }
+        }
+        else if (shopMessageText != null) shopMessageText.text = string.Empty;
+        ShowSelected();
+        RefreshShopUI();
+    }
+
+    public void RefreshShopUI()
+    {
+        MapDefinition map = GetSelectedMap();
+        if (map == null) return;
+        bool unlocked = DriftScoreManager.IsMapUnlocked(map);
+        if (pointsText != null) pointsText.text = DriftScoreManager.TotalScore.ToString();
+        if (priceText != null) priceText.text = unlocked ? "Открыта" : $"Цена: {map.unlockCost}";
+        if (buyButton != null)
+        {
+            buyButton.gameObject.SetActive(!unlocked);
+            buyButton.interactable = !unlocked;
+            SetButtonText(buyButton, $"Купить за {map.unlockCost}");
+        }
+        if (rewardedButton != null)
+            rewardedButton.gameObject.SetActive(!unlocked && DriftScoreManager.TotalScore < map.unlockCost);
+    }
+
     private void Awake()
     {
+        // The first map in the Inspector list is always the starter map.
+        if (maps != null && maps.Length > 0 && maps[0] != null)
+        {
+            maps[0].unlockedByDefault = true;
+            maps[0].unlockCost = 0;
+        }
         if (panelRoot != null) panelRoot.SetActive(false);
+        if (buyButton != null) { buyButton.onClick.RemoveListener(BuySelectedMap); buyButton.onClick.AddListener(BuySelectedMap); }
+        if (resetPointsButton != null) { resetPointsButton.onClick.RemoveListener(ResetPointsForTests); resetPointsButton.onClick.AddListener(ResetPointsForTests); }
+        if (rewardedButton != null) { rewardedButton.onClick.RemoveListener(WatchRewardedAd); rewardedButton.onClick.AddListener(WatchRewardedAd); }
     }
 
     public void Open(Action<MapDefinition> confirmed)
@@ -146,11 +199,37 @@ public sealed class MapSelectionPanel : MonoBehaviour
         {
             previewImage.sprite = map.preview;
             previewImage.enabled = map.preview != null;
+            previewImage.color = DriftScoreManager.IsMapUnlocked(map)
+                ? Color.white
+                : new Color(0.35f, 0.35f, 0.35f, 1f);
             previewImage.rectTransform.anchoredPosition = Vector2.zero;
         }
         if (transitionImage != null) transitionImage.enabled = false;
         if (titleText != null) titleText.text = map.displayName;
-        if (descriptionText != null) descriptionText.text = map.description;
+        if (descriptionText != null)
+            descriptionText.text = DriftScoreManager.IsMapUnlocked(map)
+                ? map.description
+                : $"{map.description}\nОткрыть за {map.unlockCost} очков";
+        RefreshShopUI();
+    }
+
+    private static void SetButtonText(Button button, string value)
+    {
+        TMP_Text text = button.GetComponentInChildren<TMP_Text>(true);
+        if (text != null) text.text = value;
+    }
+
+    public void ResetPointsForTests()
+    {
+        DriftScoreManager.ResetPersistentPoints();
+        if (shopMessageText != null) shopMessageText.text = "Очки сброшены для теста.";
+        RefreshShopUI();
+    }
+
+    public void WatchRewardedAd()
+    {
+        GarageCarAndMapSelector selector = FindFirstObjectByType<GarageCarAndMapSelector>();
+        if (selector != null) selector.WatchRewardedAd();
     }
 
     private MapDefinition GetSelectedMap()

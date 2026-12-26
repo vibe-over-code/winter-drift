@@ -12,7 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c8dfbfe11a35b6041a3c5735c0755747, type: 3}
   m_Name: first
   m_EditorClassIdentifier: 
-  displayName: Night parking
+  displayName: "\u041F\u0430\u0440\u043A\u043E\u0432\u043A\u0430"
   description: 
   preview: {fileID: 1555408537, guid: df8a080b3ee54524d83f6dff6e80965d, type: 3}
   sceneName: Demo
+  unlockedByDefault: 1
+  unlockCost: 0

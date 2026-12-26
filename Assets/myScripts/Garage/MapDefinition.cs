@@ -13,4 +13,8 @@ public sealed class MapDefinition : ScriptableObject
 
     [Tooltip("Scene name exactly as it appears in Build Settings / Build Profiles.")]
     public string sceneName;
+
+    [Header("Unlock")]
+    public bool unlockedByDefault;
+    [Min(0)] public int unlockCost = 1000;
 }
