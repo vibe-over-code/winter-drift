@@ -20,6 +20,7 @@ public sealed class MapSelectionPanel : MonoBehaviour
     [Header("Shop UI - assign in Inspector")]
     [SerializeField] private TMP_Text pointsText;
     [SerializeField] private TMP_Text priceText;
+    [SerializeField] private GameObject mapPriceBackground;
     [SerializeField] private TMP_Text shopMessageText;
     [SerializeField] private Button buyButton;
     [SerializeField] private Button rewardedButton;
@@ -48,7 +49,6 @@ public sealed class MapSelectionPanel : MonoBehaviour
             if (rewardedButton != null)
             {
                 rewardedButton.gameObject.SetActive(true);
-                SetButtonText(rewardedButton, "Смотреть рекламу");
             }
         }
         else if (shopMessageText != null) shopMessageText.text = string.Empty;
@@ -62,12 +62,25 @@ public sealed class MapSelectionPanel : MonoBehaviour
         if (map == null) return;
         bool unlocked = DriftScoreManager.IsMapUnlocked(map);
         if (pointsText != null) pointsText.text = DriftScoreManager.TotalScore.ToString();
-        if (priceText != null) priceText.text = unlocked ? "Открыта" : $"Цена: {map.unlockCost}";
+        if (priceText != null)
+        {
+            priceText.gameObject.SetActive(!unlocked);
+            if (!unlocked) priceText.text = $"Цена: {map.unlockCost}";
+        }
+        if (mapPriceBackground != null)
+            mapPriceBackground.SetActive(!unlocked);
+        if (shopMessageText != null && unlocked)
+        {
+            shopMessageText.text = string.Empty;
+            shopMessageText.gameObject.SetActive(false);
+        }
+        else if (shopMessageText != null)
+            shopMessageText.gameObject.SetActive(true);
         if (buyButton != null)
         {
-            buyButton.gameObject.SetActive(!unlocked);
-            buyButton.interactable = !unlocked;
-            SetButtonText(buyButton, $"Купить за {map.unlockCost}");
+            bool canBuy = !unlocked && DriftScoreManager.TotalScore >= map.unlockCost;
+            buyButton.gameObject.SetActive(canBuy);
+            buyButton.interactable = canBuy;
         }
         if (rewardedButton != null)
             rewardedButton.gameObject.SetActive(!unlocked && DriftScoreManager.TotalScore < map.unlockCost);
@@ -108,7 +121,14 @@ public sealed class MapSelectionPanel : MonoBehaviour
     public void ConfirmMap()
     {
         MapDefinition map = GetSelectedMap();
-        if (map != null) onConfirmed?.Invoke(map);
+        if (map == null) return;
+        if (!DriftScoreManager.IsMapUnlocked(map))
+        {
+            SetShopMessage($"Карта закрыта. Купите её за {map.unlockCost} очков.");
+            SetRewardedButtonVisible(DriftScoreManager.TotalScore < map.unlockCost);
+            return;
+        }
+        onConfirmed?.Invoke(map);
     }
 
     public void CloseMap()
@@ -213,17 +233,40 @@ public sealed class MapSelectionPanel : MonoBehaviour
         RefreshShopUI();
     }
 
-    private static void SetButtonText(Button button, string value)
+    private void SetShopMessage(string message)
     {
-        TMP_Text text = button.GetComponentInChildren<TMP_Text>(true);
-        if (text != null) text.text = value;
+        if (shopMessageText != null)
+        {
+            shopMessageText.gameObject.SetActive(!string.IsNullOrEmpty(message));
+            shopMessageText.text = message;
+        }
+    }
+
+    private void SetRewardedButtonVisible(bool visible)
+    {
+        if (rewardedButton == null) return;
+        rewardedButton.gameObject.SetActive(visible);
     }
 
     public void ResetPointsForTests()
     {
-        DriftScoreManager.ResetPersistentPoints();
-        if (shopMessageText != null) shopMessageText.text = "Очки сброшены для теста.";
-        RefreshShopUI();
+        GarageCarAndMapSelector selector = FindFirstObjectByType<GarageCarAndMapSelector>();
+        if (selector != null) selector.ResetPointsForTests();
+        else
+        {
+            DriftScoreManager.ResetPersistentPoints(1000);
+            ResetUnlocksForTests();
+            if (shopMessageText != null) shopMessageText.text = "Прогресс сброшен для теста.";
+            RefreshShopUI();
+        }
+    }
+
+    public void ResetUnlocksForTests()
+    {
+        if (maps == null) return;
+        foreach (MapDefinition map in maps)
+            DriftScoreManager.ResetMapUnlock(map);
+        PlayerPrefs.Save();
     }
 
     public void WatchRewardedAd()

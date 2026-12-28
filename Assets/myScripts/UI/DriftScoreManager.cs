@@ -12,13 +12,24 @@ public sealed class DriftScoreManager : MonoBehaviour
     public static int TotalScore => PlayerPrefs.GetInt(TotalScoreKey, 0);
 
     /// <summary>Test-only reset for the persistent points balance.</summary>
-    public static void ResetPersistentPoints()
+    public static void ResetPersistentPoints(int defaultPoints = 1000)
     {
-        PlayerPrefs.SetInt(TotalScoreKey, 0);
+        PlayerPrefs.SetInt(TotalScoreKey, Mathf.Max(0, defaultPoints));
         PlayerPrefs.SetInt("WinterDrift.LastRaceScore", 0);
         PlayerPrefs.Save();
         Score = 0;
         CurrentMultiplier = 1;
+    }
+
+    public static void ResetCarUnlock(int index)
+    {
+        if (index > 0) PlayerPrefs.DeleteKey(CarUnlockedPrefix + index);
+    }
+
+    public static void ResetMapUnlock(MapDefinition map)
+    {
+        if (map == null || map.unlockedByDefault) return;
+        PlayerPrefs.DeleteKey(MapUnlockedPrefix + GetMapKey(map));
     }
 
     public static bool IsCarUnlocked(int index) => index <= 0 || PlayerPrefs.GetInt(CarUnlockedPrefix + index, 0) == 1;

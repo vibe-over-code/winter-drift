@@ -23,6 +23,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     [Header("Shop UI - assign in Inspector")]
     [SerializeField] private TMP_Text pointsText;
     [SerializeField] private TMP_Text carPriceText;
+    [SerializeField] private GameObject carPriceBackground;
     [SerializeField] private TMP_Text shopMessageText;
     [SerializeField] private Button buyCarButton;
     [SerializeField] private Button rewardedButton;
@@ -33,7 +34,6 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     private static GarageCarAndMapSelector instance;
     private GameObject carToSpawn;
     private bool waitingForMap;
-    private bool hasEnteredRace;
     private RewardedAdLoader rewardedAdLoader;
     private RewardedAd rewardedAd;
     private bool waitingForRewardedAd;
@@ -44,10 +44,19 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     {
         if (instance != null && instance != this)
         {
-            Destroy(gameObject);
-            return;
+            // Returning to the lobby loads a fresh selector whose Inspector references
+            // point to the new scene UI. Replace the old persistent instance with the new
+            // one so scene button callbacks and shop references stay valid.
+            GarageCarAndMapSelector previous = instance;
+            instance = this;
+            carIndex = previous.carIndex;
+            SceneManager.sceneLoaded -= previous.OnSceneLoaded;
+            Destroy(previous.gameObject);
         }
-        instance = this;
+        else
+        {
+            instance = this;
+        }
         DontDestroyOnLoad(gameObject);
     }
 
@@ -82,12 +91,9 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
         if (!DriftScoreManager.IsCarUnlocked(carIndex))
         {
-            BuySelectedCar();
-            if (!DriftScoreManager.IsCarUnlocked(carIndex))
-            {
-                Debug.Log($"Машина закрыта. Цена: {GetCarCost(carIndex)} очков.", this);
-                return;
-            }
+            SetShopMessage($"Машина закрыта. Купите её за {GetCarCost(carIndex)} очков.");
+            RefreshShopUI();
+            return;
         }
 
         mapSelectionPanel.Open(LoadSelectedMap);
@@ -98,12 +104,8 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         if (map == null) return;
         if (!DriftScoreManager.IsMapUnlocked(map))
         {
-            DriftScoreManager.PurchaseMap(map);
-            if (!DriftScoreManager.IsMapUnlocked(map))
-            {
-                Debug.Log($"Карта закрыта. Цена: {map.unlockCost} очков.", this);
-                return;
-            }
+            Debug.Log($"Карта закрыта. Купите её за {map.unlockCost} очков.", this);
+            return;
         }
         string sceneName = map.sceneName;
         if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
@@ -116,7 +118,6 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         if (preview != null) Destroy(preview);
         preview = null;
         waitingForMap = true;
-        hasEnteredRace = true;
         SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
     }
 
@@ -159,7 +160,11 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
     public void ResetPointsForTests()
     {
-        DriftScoreManager.ResetPersistentPoints();
+        DriftScoreManager.ResetPersistentPoints(1000);
+        if (carPrefabs != null)
+            for (int i = 1; i < carPrefabs.Length; i++)
+                DriftScoreManager.ResetCarUnlock(i);
+        if (mapSelectionPanel != null) mapSelectionPanel.ResetUnlocksForTests();
         SetShopMessage("Очки сброшены для теста.");
         RefreshShopUI();
         if (mapSelectionPanel != null) mapSelectionPanel.RefreshShopUI();
@@ -180,12 +185,25 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     {
         bool unlocked = SelectedCarIsUnlocked;
         if (pointsText != null) pointsText.text = DriftScoreManager.TotalScore.ToString();
-        if (carPriceText != null) carPriceText.text = unlocked ? "Открыта" : $"Цена: {SelectedCarCost}";
+        if (carPriceText != null)
+        {
+            carPriceText.gameObject.SetActive(!unlocked);
+            if (!unlocked) carPriceText.text = $"Цена: {SelectedCarCost}";
+        }
+        if (carPriceBackground != null)
+            carPriceBackground.SetActive(!unlocked);
+        if (shopMessageText != null && unlocked)
+        {
+            shopMessageText.text = string.Empty;
+            shopMessageText.gameObject.SetActive(false);
+        }
+        else if (shopMessageText != null)
+            shopMessageText.gameObject.SetActive(true);
         if (buyCarButton != null)
         {
-            buyCarButton.gameObject.SetActive(!unlocked);
-            buyCarButton.interactable = !unlocked;
-            SetButtonText(buyCarButton, $"Купить за {SelectedCarCost}");
+            bool canBuy = !unlocked && DriftScoreManager.TotalScore >= SelectedCarCost;
+            buyCarButton.gameObject.SetActive(canBuy);
+            buyCarButton.interactable = canBuy;
         }
         if (rewardedButton != null)
             rewardedButton.gameObject.SetActive(!unlocked && DriftScoreManager.TotalScore < SelectedCarCost);
@@ -200,13 +218,6 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     {
         if (rewardedButton == null) return;
         rewardedButton.gameObject.SetActive(visible);
-        SetButtonText(rewardedButton, $"Смотреть рекламу (+{rewardedPoints})");
-    }
-
-    private static void SetButtonText(Button button, string value)
-    {
-        TMP_Text text = button.GetComponentInChildren<TMP_Text>(true);
-        if (text != null) text.text = value;
     }
 
     private void ShowCar()
@@ -293,68 +304,8 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (!waitingForMap && hasEnteredRace)
-        {
-            // This selector survives the race scene. Rebind references to the
-            // freshly loaded lobby objects so the next run can start normally.
-            StartCoroutine(RebindLobbyAfterSceneLoaded());
-            return;
-        }
+        if (!waitingForMap) return;
         StartCoroutine(SpawnAfterSceneAwake());
-    }
-
-    private IEnumerator RebindLobbyAfterSceneLoaded()
-    {
-        // Wait until all lobby UI objects have finished Awake/OnEnable.
-        yield return null;
-        RebindLobbyReferences();
-        BindLobbyButtons();
-        ShowCar();
-    }
-
-    private void RebindLobbyReferences()
-    {
-        if (mapSelectionPanel == null)
-            mapSelectionPanel = FindFirstObjectByType<MapSelectionPanel>(FindObjectsInactive.Include);
-
-        if (previewPoint == null)
-        {
-            GameObject previewObject = GameObject.Find("spawn");
-            if (previewObject != null) previewPoint = previewObject.transform;
-        }
-    }
-
-    private void BindLobbyButtons()
-    {
-        Button[] buttons = FindObjectsOfType<Button>(true);
-        foreach (Button button in buttons)
-        {
-            if (button == null) continue;
-
-            switch (button.gameObject.name)
-            {
-                case "play":
-                    button.onClick.AddListener(Play);
-                    break;
-                case "next":
-                    button.onClick.AddListener(NextCar);
-                    break;
-                case "prew":
-                    button.onClick.AddListener(PreviousCar);
-                    break;
-                case "buycar":
-                    button.onClick.AddListener(BuySelectedCar);
-                    break;
-                case "buymap":
-                    button.onClick.AddListener(BuySelectedMap);
-                    break;
-                case "rewarded":
-                case "reward":
-                case "watchad":
-                    button.onClick.AddListener(WatchRewardedAd);
-                    break;
-            }
-        }
     }
 
     private IEnumerator SpawnAfterSceneAwake()

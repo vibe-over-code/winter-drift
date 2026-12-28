@@ -7,6 +7,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.VFX;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using TMPro;
 using YandexMobileAds;
 using YandexMobileAds.Base;
 
@@ -16,7 +17,9 @@ using YandexMobileAds.Base;
 public class GameController :MonoBehaviour
 {
 	private const float RaceDurationSeconds = 45f;
+	private const float RewardScoreMultiplier = 1.5f;
 	private const string DemoInterstitialAdUnitId = "demo-interstitial-yandex";
+	private const string DemoRewardedAdUnitId = "demo-rewarded-yandex";
 
 	[SerializeField] KeyCode NextCarKey = KeyCode.N;
 	[SerializeField] UnityEngine.UI.Button NextCarButton;
@@ -24,6 +27,15 @@ public class GameController :MonoBehaviour
 	[SerializeField] bool DisableAllDynamicShadows = false;
 	[SerializeField] bool OptimizeAllParticleSystems = false;
 	[SerializeField, Range(0.5f, 1f)] float UrpRenderScale = 0.7f;
+
+	[Header("Reward Offer UI")]
+	[SerializeField] GameObject RewardOfferPanel;
+	[SerializeField] TMP_Text RewardOfferScoreText;
+	[SerializeField] TMP_Text RewardOfferTimerText;
+	[SerializeField] UnityEngine.UI.Button RewardOfferButton;
+	[SerializeField] TMP_Text RewardOfferButtonText;
+	[SerializeField, Min(1f)] float RewardOfferDurationSeconds = 5f;
+
 	public static GameController Instance;
 	public static bool ParticleOptimizationEnabled => Instance != null && Instance.OptimizeAllParticleSystems;
 	public static CarController PlayerCar { get { return Instance != null ? Instance.m_PlayerCar : null; } }
@@ -41,8 +53,17 @@ public class GameController :MonoBehaviour
 	InterstitialAdLoader m_InterstitialLoader;
 	Interstitial m_Interstitial;
 	bool m_AdRequestedAtRaceEnd;
+	RewardedAdLoader m_RewardedAdLoader;
+	RewardedAd m_RewardedAd;
+	bool m_RewardedAdLoading;
+	bool m_RewardedAdRequested;
+	bool m_RewardedAdRewardGranted;
+	bool m_OfferActive;
+	float m_OfferTimeRemaining;
 	float m_PreviousListenerVolume = 1f;
 	bool m_AudioMutedForAd;
+	bool m_TimeScaleChanged;
+	float m_PreviousTimeScale = 1f;
 
 	protected virtual IEnumerator Start ()
 	{
@@ -55,6 +76,13 @@ public class GameController :MonoBehaviour
 		m_RaceEnded = false;
 		m_RaceEnding = false;
 		PrepareDemoInterstitial();
+		PrepareRewardedAd();
+		if (RewardOfferButton != null)
+		{
+			RewardOfferButton.onClick.RemoveListener(OnRewardOfferClicked);
+			RewardOfferButton.onClick.AddListener(OnRewardOfferClicked);
+		}
+		if (RewardOfferPanel != null) RewardOfferPanel.SetActive(false);
 		ApplyVfxMode();
 		ApplyShadowMode();
 		ApplyParticleOptimization();
@@ -204,7 +232,19 @@ public class GameController :MonoBehaviour
 			if (m_RaceElapsed >= RaceDurationSeconds) EndRace();
 		}
 
-		if (Input.GetKeyDown (NextCarKey))
+		if (m_OfferActive)
+		{
+			m_OfferTimeRemaining -= Time.unscaledDeltaTime;
+			UpdateOfferTimerText();
+			if (m_OfferTimeRemaining <= 0f)
+			{
+				m_OfferTimeRemaining = 0f;
+				UpdateOfferTimerText();
+				OnRewardOfferTimedOut();
+			}
+		}
+
+		if (!m_RaceEnded && Input.GetKeyDown (NextCarKey))
 		{
 			NextCar ();
 		}
@@ -230,6 +270,7 @@ public class GameController :MonoBehaviour
 		m_RaceEnding = true;
 		m_RaceEnded = true;
 		m_RaceStarted = false;
+		// Base race score is saved immediately; the rewarded offer can only add a bonus.
 		DriftScoreManager.SaveCompletedRace();
 
 		if (m_PlayerCar != null)
@@ -239,10 +280,167 @@ public class GameController :MonoBehaviour
 		}
 
 		Debug.Log($"[WinterDrift] Race ended after {RaceDurationSeconds:0} seconds. Score saved: {DriftScoreManager.Score}. Total: {DriftScoreManager.TotalScore}.");
-		StartCoroutine(FadeAudioAndFinishRace());
+		PauseTimeForOffer();
+		ShowRewardOffer();
+		StartCoroutine(FadeAudioForRaceEnd());
 	}
 
-	private IEnumerator FadeAudioAndFinishRace()
+	private void PauseTimeForOffer()
+	{
+		if (m_TimeScaleChanged) return;
+		m_PreviousTimeScale = Time.timeScale;
+		Time.timeScale = 0f;
+		m_TimeScaleChanged = true;
+	}
+
+	private void RestoreTimeScale()
+	{
+		if (!m_TimeScaleChanged) return;
+		Time.timeScale = m_PreviousTimeScale;
+		m_TimeScaleChanged = false;
+	}
+
+	private void ShowRewardOffer()
+	{
+		m_OfferActive = true;
+		m_OfferTimeRemaining = RewardOfferDurationSeconds;
+		if (RewardOfferPanel != null) RewardOfferPanel.SetActive(true);
+
+		int earned = Mathf.Max(0, DriftScoreManager.Score);
+		int boosted = Mathf.RoundToInt(earned * RewardScoreMultiplier);
+		if (RewardOfferScoreText != null)
+			RewardOfferScoreText.text = $"Заработано: {earned} очков\nС множителем x{RewardScoreMultiplier:0.0}: {boosted}";
+		if (RewardOfferButtonText != null)
+			RewardOfferButtonText.text = $"Смотреть рекламу x{RewardScoreMultiplier:0.0}";
+		UpdateOfferTimerText();
+	}
+
+	private void UpdateOfferTimerText()
+	{
+		if (RewardOfferTimerText == null) return;
+		int secondsLeft = Mathf.Max(0, Mathf.CeilToInt(m_OfferTimeRemaining));
+		RewardOfferTimerText.text = $"Осталось: {secondsLeft} сек.";
+	}
+
+	private void HideRewardOffer()
+	{
+		m_OfferActive = false;
+		if (RewardOfferPanel != null) RewardOfferPanel.SetActive(false);
+	}
+
+	private void OnRewardOfferClicked()
+	{
+		if (!m_OfferActive) return;
+		HideRewardOffer();
+		// The player chose rewarded: never show an interstitial in this flow.
+		m_AdRequestedAtRaceEnd = false;
+		m_RewardedAdRequested = true;
+		if (m_RewardedAd != null) ShowRewardedAd();
+		else LoadRewardedAd();
+	}
+
+	private void OnRewardOfferTimedOut()
+	{
+		if (!m_OfferActive) return;
+		HideRewardOffer();
+		m_RewardedAdRequested = false;
+		m_AdRequestedAtRaceEnd = true;
+		if (m_Interstitial != null) ShowDemoInterstitial();
+		else LoadDemoInterstitial();
+	}
+
+	private void PrepareRewardedAd()
+	{
+		m_RewardedAdLoader = new RewardedAdLoader();
+		LoadRewardedAd();
+	}
+
+	private void LoadRewardedAd()
+	{
+		if (m_RewardedAdLoader == null || m_RewardedAd != null || m_RewardedAdLoading) return;
+		m_RewardedAdLoading = true;
+		m_RewardedAdLoader.LoadAd(
+			new AdRequest(DemoRewardedAdUnitId),
+			onLoaded: ad =>
+			{
+				m_RewardedAdLoading = false;
+				m_RewardedAd = ad;
+				if (m_RewardedAdRequested) ShowRewardedAd();
+			},
+			onFailed: error =>
+			{
+				m_RewardedAdLoading = false;
+				Debug.LogWarning($"[WinterDrift] Yandex demo rewarded ad failed to load: {error.Message}");
+				if (m_RewardedAdRequested)
+				{
+					m_RewardedAdRequested = false;
+					ReturnToFirstScene();
+				}
+			});
+	}
+
+	private void ShowRewardedAd()
+	{
+		if (m_RewardedAd == null) return;
+
+		RewardedAd ad = m_RewardedAd;
+		m_RewardedAd = null;
+		m_RewardedAdRequested = false;
+		m_RewardedAdRewardGranted = false;
+		MuteAudioForAd();
+		ad.OnRewarded += OnRewardedAdReward;
+		ad.OnAdDismissed += OnRewardedAdDismissed;
+		ad.OnAdFailedToShow += OnRewardedAdFailedToShow;
+		ad.Show();
+#if UNITY_EDITOR
+		// The Yandex SDK dummy client does not emit ad callbacks in the Editor.
+		OnRewardedAdReward(ad, null);
+		CleanupRewardedAd(ad);
+		ReturnToFirstScene();
+#endif
+	}
+
+	private void OnRewardedAdReward(object sender, Reward reward)
+	{
+		if (m_RewardedAdRewardGranted) return;
+		m_RewardedAdRewardGranted = true;
+
+		int earned = Mathf.Max(0, DriftScoreManager.Score);
+		int boosted = Mathf.RoundToInt(earned * RewardScoreMultiplier);
+		int bonus = Mathf.Max(0, boosted - earned);
+		if (bonus > 0)
+		{
+			DriftScoreManager.AddPoints(bonus);
+		}
+		Debug.Log($"[WinterDrift] Rewarded x{RewardScoreMultiplier:0.0} bonus: +{bonus} points. Total: {DriftScoreManager.TotalScore}.");
+	}
+
+	private void OnRewardedAdDismissed(object sender, System.EventArgs args)
+	{
+		CleanupRewardedAd(sender as RewardedAd);
+		ReturnToFirstScene();
+	}
+
+	private void OnRewardedAdFailedToShow(object sender, AdFailureEventArgs args)
+	{
+		Debug.LogWarning($"[WinterDrift] Yandex demo rewarded ad failed to show: {args.Message}");
+		CleanupRewardedAd(sender as RewardedAd);
+		ReturnToFirstScene();
+	}
+
+	private void CleanupRewardedAd(RewardedAd ad)
+	{
+		if (ad != null)
+		{
+			ad.OnRewarded -= OnRewardedAdReward;
+			ad.OnAdDismissed -= OnRewardedAdDismissed;
+			ad.OnAdFailedToShow -= OnRewardedAdFailedToShow;
+			ad.Destroy();
+		}
+		m_RewardedAdRequested = false;
+	}
+
+	private IEnumerator FadeAudioForRaceEnd()
 	{
 		AudioSource[] audioSources = FindObjectsOfType<AudioSource>(true);
 		float[] startVolumes = new float[audioSources.Length];
@@ -262,14 +460,14 @@ public class GameController :MonoBehaviour
 
 		for (int i = 0; i < audioSources.Length; i++)
 			if (audioSources[i] != null) audioSources[i].volume = 0f;
+	}
 
+	private void MuteAudioForAd()
+	{
+		if (m_AudioMutedForAd) return;
 		m_PreviousListenerVolume = AudioListener.volume;
 		AudioListener.volume = 0f;
 		m_AudioMutedForAd = true;
-
-		m_AdRequestedAtRaceEnd = true;
-		if (m_Interstitial != null) ShowDemoInterstitial();
-		else LoadDemoInterstitial();
 	}
 
 	private void ShowDemoInterstitial()
@@ -279,6 +477,7 @@ public class GameController :MonoBehaviour
 		Interstitial ad = m_Interstitial;
 		m_Interstitial = null;
 		m_AdRequestedAtRaceEnd = false;
+		MuteAudioForAd();
 		ad.OnAdDismissed += OnDemoInterstitialDismissed;
 		ad.OnAdFailedToShow += OnDemoInterstitialFailedToShow;
 		ad.Show();
@@ -320,12 +519,22 @@ public class GameController :MonoBehaviour
 			AudioListener.volume = m_PreviousListenerVolume;
 			m_AudioMutedForAd = false;
 		}
+		RestoreTimeScale();
+		m_OfferActive = false;
 		m_RaceEnding = false;
 		SceneManager.LoadScene(0);
 	}
 
 	private void OnDestroy()
 	{
+		RestoreTimeScale();
+		if (m_AudioMutedForAd)
+		{
+			AudioListener.volume = m_PreviousListenerVolume;
+			m_AudioMutedForAd = false;
+		}
+		if (m_RewardedAdLoader != null) m_RewardedAdLoader.CancelLoading();
+		if (m_RewardedAd != null) m_RewardedAd.Destroy();
 		if (m_InterstitialLoader != null) m_InterstitialLoader.CancelLoading();
 		if (m_Interstitial != null) m_Interstitial.Destroy();
 		if (Instance == this) Instance = null;

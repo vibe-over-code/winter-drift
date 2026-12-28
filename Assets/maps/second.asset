@@ -17,4 +17,4 @@ MonoBehaviour:
   preview: {fileID: 1389138966, guid: f1a3f3932b601464f9cf3cf45b67d062, type: 3}
   sceneName: second
   unlockedByDefault: 0
-  unlockCost: 1000
+  unlockCost: 3000
