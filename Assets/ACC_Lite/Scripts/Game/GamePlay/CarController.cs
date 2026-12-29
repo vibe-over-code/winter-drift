@@ -45,14 +45,14 @@ public class CarController :MonoBehaviour
 	#region Properties of drif Settings
 
 	bool EnableSteerAngleMultiplier { get { return CarConfig.EnableSteerAngleMultiplier; } }
-	float MinSteerAngleMultiplier { get { return CarConfig.MinSteerAngleMultiplier; } }
+	float MinSteerAngleMultiplier { get { return Mathf.Lerp(CarConfig.MinSteerAngleMultiplier, Mathf.Max(CarConfig.MinSteerAngleMultiplier, 0.18f), CarComfort01); } }
 	float MaxSteerAngleMultiplier { get { return CarConfig.MaxSteerAngleMultiplier; } }
 	float MaxSpeedForMinAngleMultiplier { get { return CarConfig.MaxSpeedForMinAngleMultiplier; } }
-	float SteerAngleChangeSpeed { get { return CarConfig.SteerAngleChangeSpeed; } }
+	float SteerAngleChangeSpeed { get { return CarConfig.SteerAngleChangeSpeed * Mathf.Lerp(1f, 1.30f, CarComfort01); } }
 	float MinSpeedForSteerHelp { get { return CarConfig.MinSpeedForSteerHelp; } }
-	float HelpSteerPower { get { return CarConfig.HelpSteerPower; } }
-	float OppositeAngularVelocityHelpPower { get { return CarConfig.OppositeAngularVelocityHelpPower; } }
-	float PositiveAngularVelocityHelpPower { get { return CarConfig.PositiveAngularVelocityHelpPower; } }
+	float HelpSteerPower { get { return Mathf.Clamp01(CarConfig.HelpSteerPower + Mathf.Lerp(0f, 0.25f, CarComfort01)); } }
+	float OppositeAngularVelocityHelpPower { get { return CarConfig.OppositeAngularVelocityHelpPower * Mathf.Lerp(1f, 1.60f, CarComfort01); } }
+	float PositiveAngularVelocityHelpPower { get { return CarConfig.PositiveAngularVelocityHelpPower * Mathf.Lerp(1f, 1.45f, CarComfort01); } }
 	float MaxAngularVelocityHelpAngle { get { return CarConfig.MaxAngularVelocityHelpAngle; } }
 	float AngularVelucityInMaxAngle { get { return CarConfig.AngularVelucityInMaxAngle; } }
 	float AngularVelucityInMinAngle { get { return CarConfig.AngularVelucityInMinAngle; } }
@@ -89,6 +89,7 @@ public class CarController :MonoBehaviour
 	float CurrentAcceleration;
 	float CurrentBrake;
     bool InHandBrake;
+	float CarComfort01;
 
     int FirstDriveWheel;
 	int LastDriveWheel;
@@ -139,6 +140,12 @@ public class CarController :MonoBehaviour
 		{
 			BackFireAction += () => particles.Emit (2);
 		}
+	}
+
+	/// <summary>Sets this car's evenly distributed comfort position in the garage roster.</summary>
+	public void ApplyComfortProgression(int carIndex, int carCount)
+	{
+		CarComfort01 = carCount <= 1 ? 0f : Mathf.Clamp01((float)carIndex / (carCount - 1));
 	}
 
 	/// <summary>

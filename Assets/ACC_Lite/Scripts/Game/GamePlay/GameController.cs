@@ -28,12 +28,8 @@ public class GameController :MonoBehaviour
 	[SerializeField] bool OptimizeAllParticleSystems = false;
 	[SerializeField, Range(0.5f, 1f)] float UrpRenderScale = 0.7f;
 
-	[Header("Reward Offer UI")]
-	[SerializeField] GameObject RewardOfferPanel;
-	[SerializeField] TMP_Text RewardOfferScoreText;
-	[SerializeField] TMP_Text RewardOfferTimerText;
-	[SerializeField] UnityEngine.UI.Button RewardOfferButton;
-	[SerializeField] TMP_Text RewardOfferButtonText;
+	[Header("Reward Offer UI Prefab")]
+	[SerializeField] RewardOfferPopup RewardOfferPopupPrefab;
 	[SerializeField, Min(1f)] float RewardOfferDurationSeconds = 5f;
 
 	public static GameController Instance;
@@ -64,12 +60,14 @@ public class GameController :MonoBehaviour
 	bool m_AudioMutedForAd;
 	bool m_TimeScaleChanged;
 	float m_PreviousTimeScale = 1f;
+	RewardOfferPopup m_RewardOfferPopup;
 
 	protected virtual IEnumerator Start ()
 	{
         Application.targetFrameRate = 90;
 
         Instance = this;
+		CreateRewardOfferPopup();
 		DriftScoreManager.ResetScore();
 		m_RaceElapsed = 0f;
 		m_RaceStarted = false;
@@ -77,12 +75,6 @@ public class GameController :MonoBehaviour
 		m_RaceEnding = false;
 		PrepareDemoInterstitial();
 		PrepareRewardedAd();
-		if (RewardOfferButton != null)
-		{
-			RewardOfferButton.onClick.RemoveListener(OnRewardOfferClicked);
-			RewardOfferButton.onClick.AddListener(OnRewardOfferClicked);
-		}
-		if (RewardOfferPanel != null) RewardOfferPanel.SetActive(false);
 		ApplyVfxMode();
 		ApplyShadowMode();
 		ApplyParticleOptimization();
@@ -124,6 +116,19 @@ public class GameController :MonoBehaviour
 			NextCarButton.onClick.AddListener (NextCar);
 		}
 		yield break;
+	}
+
+	private void CreateRewardOfferPopup()
+	{
+		if (RewardOfferPopupPrefab == null)
+		{
+			Debug.LogWarning("GameController: RewardOfferPopupPrefab is not assigned.", this);
+			return;
+		}
+
+		m_RewardOfferPopup = Instantiate(RewardOfferPopupPrefab);
+		m_RewardOfferPopup.name = RewardOfferPopupPrefab.name;
+		m_RewardOfferPopup.Initialize(OnRewardOfferClicked);
 	}
 
 	private void PrepareDemoInterstitial()
@@ -304,28 +309,22 @@ public class GameController :MonoBehaviour
 	{
 		m_OfferActive = true;
 		m_OfferTimeRemaining = RewardOfferDurationSeconds;
-		if (RewardOfferPanel != null) RewardOfferPanel.SetActive(true);
 
 		int earned = Mathf.Max(0, DriftScoreManager.Score);
-		int boosted = Mathf.RoundToInt(earned * RewardScoreMultiplier);
-		if (RewardOfferScoreText != null)
-			RewardOfferScoreText.text = $"Заработано: {earned} очков\nС множителем x{RewardScoreMultiplier:0.0}: {boosted}";
-		if (RewardOfferButtonText != null)
-			RewardOfferButtonText.text = $"Смотреть рекламу x{RewardScoreMultiplier:0.0}";
-		UpdateOfferTimerText();
+		if (m_RewardOfferPopup != null)
+			m_RewardOfferPopup.Show(earned, RewardScoreMultiplier, RewardOfferDurationSeconds);
 	}
 
 	private void UpdateOfferTimerText()
 	{
-		if (RewardOfferTimerText == null) return;
-		int secondsLeft = Mathf.Max(0, Mathf.CeilToInt(m_OfferTimeRemaining));
-		RewardOfferTimerText.text = $"Осталось: {secondsLeft} сек.";
+		if (m_RewardOfferPopup != null)
+			m_RewardOfferPopup.SetRemainingTime(m_OfferTimeRemaining);
 	}
 
 	private void HideRewardOffer()
 	{
 		m_OfferActive = false;
-		if (RewardOfferPanel != null) RewardOfferPanel.SetActive(false);
+		if (m_RewardOfferPopup != null) m_RewardOfferPopup.Hide();
 	}
 
 	private void OnRewardOfferClicked()

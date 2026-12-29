@@ -8,19 +8,20 @@ using UnityEngine.VFX;
 using ShadowQuality = UnityEngine.ShadowQuality;
 
 /// <summary>
-/// Меню графики: читает настройки из GameController и выводит/меняет их через TMPro UI.
-/// Не требует изменений в GameController: доступ к его SerializeField-полям идёт через GameControllerReflection.
+/// Меню настроек: качество графики, масштаб рендера, громкость и переключатели эффектов.
+/// Работает с GameController через GameControllerReflection и сохраняет значения в PlayerPrefs.
 ///
 /// Поддерживаемые настройки:
-/// - QualitySettings (Very Low / Medium / High / Ultra) — TMP_Dropdown;
-/// - GameController.UrpRenderScale — Slider + TMP_Text;
-/// - GameController.DisableAllDynamicShadows — Toggle (включён = все тени включены);
-/// - GameController.DisableAllVfxExceptSnowmen — Toggle (включён = все VFX включены);
-/// - GameController.OptimizeAllParticleSystems — Toggle (включён = полноценные частицы).
+/// - QualitySettings (Very Low / Medium / High / Ultra) — сегментные кнопки или TMP_Dropdown;
+/// - GameController.UrpRenderScale — Slider;
+/// - общая громкость (AudioListener.volume) — Slider;
+/// - GameController.DisableAllDynamicShadows — Toggle;
+/// - GameController.DisableAllVfxExceptSnowmen — Toggle;
+/// - GameController.OptimizeAllParticleSystems — Toggle.
 ///
-/// Скрипт должен выполняться раньше GameController (DefaultExecutionOrder(-1000)),
+/// Скрипт выполняется раньше GameController (DefaultExecutionOrder(-1000)),
 /// чтобы снимки исходного состояния света/VFX/частиц были сделаны до Apply* методов GameController,
-/// а сохранённые в PlayerPrefs настройки применялись до его Awake.
+/// а сохранённые в PlayerPrefs настройки применялись до его Start.
 /// </summary>
 [DefaultExecutionOrder(-1000)]
 public sealed class GraphicsSettingsMenu : MonoBehaviour
@@ -35,20 +36,35 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
     private const string PrefKeyShadowsEnabled = "WinterDrift.Graphics.ShadowsEnabled";
     private const string PrefKeyVfxEnabled = "WinterDrift.Graphics.VfxEnabled";
     private const string PrefKeyParticlesFull = "WinterDrift.Graphics.ParticlesFull";
+    private const string PrefKeyMasterVolume = "WinterDrift.Audio.MasterVolume";
 
     [Header("Панель меню")]
     [Tooltip("Объект-корень UI-панели. Должен быть отдельным объектом, а не объектом со скриптом, иначе после скрытия нельзя будет открыть по клавише.")]
     [SerializeField] private GameObject panelRoot;
     [Tooltip("Клавиша открытия/закрытия панели. None — управление только через кнопки/код.")]
     [SerializeField] private KeyCode toggleKey = KeyCode.Escape;
+    [Tooltip("Кнопки закрытия панели (крестик, «Готово» и т.п.). Обработчики назначаются в Start.")]
+    [SerializeField] private Button[] closeButtons;
 
     [Header("Качество (QualitySettings)")]
     [SerializeField] private TMP_Dropdown qualityDropdown;
+    [Tooltip("Сегментные кнопки выбора качества в порядке уровней QualitySettings.")]
+    [SerializeField] private Button[] qualityButtons;
+    [Tooltip("Подсветка выбранной кнопки качества (тот же порядок).")]
+    [SerializeField] private GameObject[] qualitySelectionHighlights;
+    [Tooltip("Тексты кнопок качества (тот же порядок).")]
+    [SerializeField] private TMP_Text[] qualityButtonLabels;
+    [SerializeField] private Color qualitySelectedTextColor = new Color(0.03f, 0.09f, 0.15f, 1f);
+    [SerializeField] private Color qualityNormalTextColor = new Color(0.85f, 0.94f, 0.99f, 1f);
 
     [Header("Масштаб рендера (UrpRenderScale)")]
     [SerializeField] private Slider renderScaleSlider;
     [SerializeField] private TMP_Text renderScaleValueText;
     [SerializeField, Range(0.5f, 1f)] private float minRenderScale = 0.5f;
+
+    [Header("Громкость")]
+    [SerializeField] private Slider masterVolumeSlider;
+    [SerializeField] private TMP_Text masterVolumeValueText;
 
     [Header("Переключатели GameController")]
     [Tooltip("isOn = true — все динамические тени включены (DisableAllDynamicShadows = false).")]
@@ -103,12 +119,19 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
     private readonly List<ParticlePlayingSnapshot> particlePlayingSnapshots = new List<ParticlePlayingSnapshot>();
     private readonly List<ParticleOptimizationSnapshot> particleOptimizationSnapshots = new List<ParticleOptimizationSnapshot>();
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void ApplySavedMasterVolumeOnBoot()
+    {
+        if (PlayerPrefs.HasKey(PrefKeyMasterVolume))
+            AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefKeyMasterVolume, 1f));
+    }
+
     private void Awake()
     {
-        // Снимки делаем до Awake GameController, чтобы было что восстанавливать при выключении оптимизаций.
+        // Снимки делаем до Start GameController, чтобы было что восстанавливать при выключении оптимизаций.
         CaptureOriginalState();
 
-        // Загруженные настройки применяем до Awake GameController — он сам применит их у себя.
+        // Загруженные настройки применяем до Start GameController — он сам применит их у себя.
         LoadSavedSettingsBeforeGameController();
     }
 
@@ -118,9 +141,16 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
         if (controller == null)
             Debug.LogWarning("[GraphicsSettingsMenu] GameController не найден в сцене. Переключатели теней/VFX/частиц будут недоступны.");
 
-        SetupQualityDropdown();
+        WireCloseButtons();
+        SetupQualityControls();
         SetupRenderScaleSlider();
+        SetupMasterVolumeSlider();
         SetupToggles();
+
+        MobileControlsLayoutSettings controlsLayout = GetComponent<MobileControlsLayoutSettings>();
+        if (controlsLayout == null)
+            controlsLayout = gameObject.AddComponent<MobileControlsLayoutSettings>();
+        controlsLayout.Configure(panelRoot);
 
         RefreshUI();
     }
@@ -140,14 +170,19 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
     /// <summary>Показать/скрыть панель меню.</summary>
     public void TogglePanel()
     {
-        if (panelRoot != null)
-            panelRoot.SetActive(!panelRoot.activeSelf);
+        if (panelRoot == null) return;
+
+        if (panelRoot.activeSelf) ClosePanel();
+        else OpenPanel();
     }
 
     public void OpenPanel()
     {
-        if (panelRoot != null)
-            panelRoot.SetActive(true);
+        if (panelRoot == null) return;
+
+        panelRoot.SetActive(true);
+        panelRoot.transform.SetAsLastSibling();
+        RefreshUI();
     }
 
     public void ClosePanel()
@@ -166,14 +201,42 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
         RefreshTexts();
     }
 
-    private void SetupQualityDropdown()
+    private void WireCloseButtons()
     {
-        if (qualityDropdown == null) return;
+        if (closeButtons == null) return;
 
-        qualityDropdown.ClearOptions();
-        qualityDropdown.AddOptions(new List<string>(QualitySettings.names));
-        qualityDropdown.SetValueWithoutNotify(QualitySettings.GetQualityLevel());
-        qualityDropdown.onValueChanged.AddListener(OnQualityChanged);
+        foreach (Button button in closeButtons)
+        {
+            if (button == null) continue;
+            button.onClick.RemoveListener(ClosePanel);
+            button.onClick.AddListener(ClosePanel);
+        }
+    }
+
+    // ---------- Настройка контролов ----------
+
+    private void SetupQualityControls()
+    {
+        if (qualityDropdown != null)
+        {
+            qualityDropdown.ClearOptions();
+            qualityDropdown.AddOptions(new List<string>(QualitySettings.names));
+            qualityDropdown.SetValueWithoutNotify(QualitySettings.GetQualityLevel());
+            qualityDropdown.onValueChanged.AddListener(OnQualityChanged);
+        }
+
+        if (qualityButtons != null)
+        {
+            for (int i = 0; i < qualityButtons.Length; i++)
+            {
+                Button button = qualityButtons[i];
+                if (button == null) continue;
+
+                int index = i;
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() => OnQualityChanged(index));
+            }
+        }
     }
 
     private void SetupRenderScaleSlider()
@@ -185,6 +248,17 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
         renderScaleSlider.wholeNumbers = false;
         renderScaleSlider.SetValueWithoutNotify(GetCurrentRenderScale());
         renderScaleSlider.onValueChanged.AddListener(OnRenderScaleChanged);
+    }
+
+    private void SetupMasterVolumeSlider()
+    {
+        if (masterVolumeSlider == null) return;
+
+        masterVolumeSlider.minValue = 0f;
+        masterVolumeSlider.maxValue = 1f;
+        masterVolumeSlider.wholeNumbers = false;
+        masterVolumeSlider.SetValueWithoutNotify(GetCurrentMasterVolume());
+        masterVolumeSlider.onValueChanged.AddListener(OnMasterVolumeChanged);
     }
 
     private void SetupToggles()
@@ -216,6 +290,9 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
         if (renderScaleSlider != null)
             renderScaleSlider.SetValueWithoutNotify(GetCurrentRenderScale());
 
+        if (masterVolumeSlider != null)
+            masterVolumeSlider.SetValueWithoutNotify(GetCurrentMasterVolume());
+
         if (shadowsToggle != null)
         {
             shadowsToggle.interactable = controller != null;
@@ -233,43 +310,97 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
             particleToggle.interactable = controller != null;
             particleToggle.SetIsOnWithoutNotify(IsParticlesFull());
         }
+
+        RefreshQualityVisuals(QualitySettings.GetQualityLevel());
+    }
+
+    private void RefreshQualityVisuals(int selectedIndex)
+    {
+        if (qualityButtons != null)
+        {
+            for (int i = 0; i < qualityButtons.Length; i++)
+            {
+                Button button = qualityButtons[i];
+                if (button == null) continue;
+
+                bool available = i < QualitySettings.names.Length;
+                if (button.gameObject.activeSelf != available)
+                    button.gameObject.SetActive(available);
+
+                bool selected = available && i == selectedIndex;
+
+                if (qualitySelectionHighlights != null && i < qualitySelectionHighlights.Length)
+                {
+                    GameObject highlight = qualitySelectionHighlights[i];
+                    if (highlight != null && highlight.activeSelf != selected)
+                        highlight.SetActive(selected);
+                }
+
+                if (qualityButtonLabels != null && i < qualityButtonLabels.Length)
+                {
+                    TMP_Text label = qualityButtonLabels[i];
+                    if (label != null)
+                        label.color = selected ? qualitySelectedTextColor : qualityNormalTextColor;
+                }
+            }
+        }
     }
 
     private void RefreshTexts()
     {
         int qualityIndex = QualitySettings.GetQualityLevel();
-        string qualityName = qualityIndex >= 0 && qualityIndex < QualitySettings.names.Length
-            ? QualitySettings.names[qualityIndex]
-            : "Unknown";
+        string qualityName = GetLocalizedQualityName(qualityIndex);
 
         int renderScalePercent = Mathf.RoundToInt(GetCurrentRenderScale() * 100f);
+        int masterVolumePercent = Mathf.RoundToInt(GetCurrentMasterVolume() * 100f);
         bool shadowsEnabled = IsShadowsEnabled();
         bool vfxEnabled = IsVfxEnabled();
         bool particlesFull = IsParticlesFull();
 
         if (qualityValueText != null)
-            qualityValueText.text = $"Качество: {qualityName}";
+            qualityValueText.text = qualityName;
 
         if (renderScaleValueText != null)
-            renderScaleValueText.text = $"Масштаб рендера: {renderScalePercent}%";
+            renderScaleValueText.text = $"{renderScalePercent}%";
+
+        if (masterVolumeValueText != null)
+            masterVolumeValueText.text = $"{masterVolumePercent}%";
 
         if (shadowsValueText != null)
-            shadowsValueText.text = $"Динамические тени: {(shadowsEnabled ? "Вкл" : "Выкл")}";
+            shadowsValueText.text = shadowsEnabled ? "Включены" : "Выключены";
 
         if (vfxValueText != null)
-            vfxValueText.text = $"VFX: {(vfxEnabled ? "Все эффекты" : "Отключены")}";
+            vfxValueText.text = vfxEnabled ? "Все эффекты" : "Отключены";
 
         if (particlesValueText != null)
-            particlesValueText.text = $"Частицы: {(particlesFull ? "Полные" : "Оптимизированы")}";
+            particlesValueText.text = particlesFull ? "Полные" : "Оптимизированы";
 
         if (summaryText != null)
         {
             summaryText.text =
                 $"Качество: {qualityName}\n" +
                 $"Масштаб рендера: {renderScalePercent}%\n" +
+                $"Громкость: {masterVolumePercent}%\n" +
                 $"Динамические тени: {(shadowsEnabled ? "Вкл" : "Выкл")}\n" +
                 $"VFX: {(vfxEnabled ? "Все эффекты" : "Отключены")}\n" +
                 $"Частицы: {(particlesFull ? "Полные" : "Оптимизированы")}";
+        }
+    }
+
+    private static string GetLocalizedQualityName(int index)
+    {
+        string[] names = QualitySettings.names;
+        if (index < 0 || index >= names.Length)
+            return "Неизвестно";
+
+        string raw = names[index];
+        switch (raw)
+        {
+            case "Very Low": return "Низкое";
+            case "Medium": return "Среднее";
+            case "High": return "Высокое";
+            case "Ultra": return "Ультра";
+            default: return raw;
         }
     }
 
@@ -324,6 +455,24 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
     {
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urpAsset)
             urpAsset.renderScale = Mathf.Clamp(value, 0.1f, 1f);
+    }
+
+    // ---------- Громкость ----------
+
+    private void OnMasterVolumeChanged(float value)
+    {
+        value = Mathf.Clamp01(value);
+        AudioListener.volume = value;
+
+        if (saveToPlayerPrefs)
+            PlayerPrefs.SetFloat(PrefKeyMasterVolume, value);
+
+        RefreshTexts();
+    }
+
+    private static float GetCurrentMasterVolume()
+    {
+        return Mathf.Clamp01(AudioListener.volume);
     }
 
     // ---------- Тени ----------
@@ -548,6 +697,9 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
             int savedQuality = Mathf.Clamp(PlayerPrefs.GetInt(PrefKeyQuality), 0, Mathf.Max(0, QualitySettings.names.Length - 1));
             QualitySettings.SetQualityLevel(savedQuality, true);
         }
+
+        if (PlayerPrefs.HasKey(PrefKeyMasterVolume))
+            AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefKeyMasterVolume, 1f));
 
         GameController target = GameControllerReflection.Find();
         if (target == null) return;

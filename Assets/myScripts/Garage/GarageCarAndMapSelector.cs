@@ -39,6 +39,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     private bool waitingForRewardedAd;
     private bool rewardGranted;
     private float previousListenerVolume = 1f;
+    private CarTuningMenu comfortMenu;
 
     private void Awake()
     {
@@ -71,6 +72,9 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         ShowCar();
         PrepareRewardedAd();
         RefreshShopUI();
+        comfortMenu = gameObject.GetComponent<CarTuningMenu>();
+        if (comfortMenu == null) comfortMenu = gameObject.AddComponent<CarTuningMenu>();
+        comfortMenu.Initialize(this);
     }
 
     public void PreviousCar() => SelectCar(-1);
@@ -127,6 +131,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         carIndex = (carIndex + direction + carPrefabs.Length) % carPrefabs.Length;
         ShowCar();
         RefreshShopUI();
+        if (comfortMenu != null) comfortMenu.RefreshUI();
     }
 
     public void BuySelectedCar()
@@ -162,8 +167,11 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     {
         DriftScoreManager.ResetPersistentPoints(1000);
         if (carPrefabs != null)
-            for (int i = 1; i < carPrefabs.Length; i++)
+            for (int i = 0; i < carPrefabs.Length; i++)
+            {
                 DriftScoreManager.ResetCarUnlock(i);
+                CarTuningManager.Reset(i);
+            }
         if (mapSelectionPanel != null) mapSelectionPanel.ResetUnlocksForTests();
         SetShopMessage("Очки сброшены для теста.");
         RefreshShopUI();
@@ -173,6 +181,10 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     public int SelectedCarIndex => carIndex;
     public int SelectedCarCost => GetCarCost(carIndex);
     public bool SelectedCarIsUnlocked => DriftScoreManager.IsCarUnlocked(carIndex);
+    public int AvailableCarCount => carPrefabs == null ? 0 : carPrefabs.Length;
+    public float SelectedCarComfort01 => AvailableCarCount <= 1
+        ? 0f
+        : Mathf.Clamp01((float)carIndex / (AvailableCarCount - 1));
 
     private int GetCarCost(int index)
     {
@@ -224,7 +236,17 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     {
         if (preview != null) Destroy(preview);
         if (previewPoint != null && carPrefabs != null && carPrefabs.Length > 0 && carPrefabs[carIndex] != null)
+        {
             preview = Instantiate(carPrefabs[carIndex], previewPoint.position, previewPoint.rotation, transform);
+            CarController previewCar = preview.GetComponentInChildren<CarController>();
+            if (previewCar != null) previewCar.ApplyComfortProgression(carIndex, carPrefabs.Length);
+        }
+    }
+
+    public void RefreshSelectedCar()
+    {
+        ShowCar();
+        RefreshShopUI();
     }
 
     private void PrepareRewardedAd()
@@ -328,6 +350,8 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
         GameObject spawned = Instantiate(carToSpawn, spawn.transform.position, spawn.transform.rotation);
         CarController carController = spawned.GetComponentInChildren<CarController>();
+		if (carController != null)
+			carController.ApplyComfortProgression(carIndex, carPrefabs.Length);
         if (carController != null && GameController.Instance != null)
             GameController.Instance.SetPlayerCar(carController);
         waitingForMap = false;

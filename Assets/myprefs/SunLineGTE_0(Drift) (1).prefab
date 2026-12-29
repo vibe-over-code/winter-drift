@@ -5481,10 +5481,10 @@ MonoBehaviour:
   BackFireParticles:
   - {fileID: 5295257150419501213}
   CarConfig:
-    MaxSteerAngle: 42
+    MaxSteerAngle: 35
     DriveType: 2
     AutomaticGearBox: 1
-    MaxMotorTorque: 800
+    MaxMotorTorque: 550
     MotorTorqueFromRpmCurve:
       serializedVersion: 2
       m_Curve:
@@ -5527,14 +5527,14 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    MaxRPM: 7000
+    MaxRPM: 5800
     MinRPM: 700
-    CutOffRPM: 6600
+    CutOffRPM: 5500
     CutOffOffsetRPM: 500
     CutOffTime: 0.1
     ProbabilityBackfire: 0.2
-    RpmToNextGear: 6500
-    RpmToPrevGear: 3500
+    RpmToNextGear: 5200
+    RpmToPrevGear: 3000
     MaxForwardSlipToBlockChangeGear: 0.25
     RpmEngineToRpmWheelsLerpSpeed: 15
     GearsRatio:
@@ -5545,14 +5545,14 @@ MonoBehaviour:
     - 1
     MainRatio: 3.56
     ReversGearRatio: 4
-    MaxBrakeTorque: 2000
+    MaxBrakeTorque: 1700
     EnableSteerAngleMultiplier: 1
     MinSteerAngleMultiplier: 0.05
     MaxSteerAngleMultiplier: 1
     MaxSpeedForMinAngleMultiplier: 250
-    SteerAngleChangeSpeed: 240
+    SteerAngleChangeSpeed: 150
     MinSpeedForSteerHelp: 20
-    HelpSteerPower: 0.8
+    HelpSteerPower: 0.55
     OppositeAngularVelocityHelpPower: 0.2
     PositiveAngularVelocityHelpPower: -0.1
     MaxAngularVelocityHelpAngle: 90

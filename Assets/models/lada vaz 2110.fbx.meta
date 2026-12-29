@@ -3,7 +3,182 @@ guid: 67631d6ab623f9646b2740eeeae21b29
 ModelImporter:
   serializedVersion: 24000
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: 07 - Default
+    second: {fileID: 2100000, guid: 56baa99fe4d7b924a9734d0ac2e99a02, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: 07 - Default.002
+    second: {fileID: 2100000, guid: 7a808829c77cfdf459a867eb86e09845, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: 09 - Default
+    second: {fileID: 2100000, guid: 855b0fd79798ca14186a988d97500a23, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: 10 - Default
+    second: {fileID: 2100000, guid: 33ebd9a89431e004b94f95bf9200eb27, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: 14 - Default
+    second: {fileID: 2100000, guid: 861e6ebf88badad4d86f39a9ed1e417a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: 15 - Default
+    second: {fileID: 2100000, guid: 9f782b31000b9bc4c9b124a8ebf55f30, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: 20 - Default
+    second: {fileID: 2100000, guid: afd3617aa2b387547bf39d418153d3c7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: 22 - Default
+    second: {fileID: 2100000, guid: 759e70d492af0184ebe1a88ffaa72de8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Brakes 2.001
+    second: {fileID: 2100000, guid: 959ab19d5d7acb849b3ea47d76fe858d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Brakes details.001
+    second: {fileID: 2100000, guid: 4106e5cd6c97b164ca7de11eb4f36124, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Car Paint
+    second: {fileID: 2100000, guid: 9352d177c715c80478aa82146a23664d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Car plastic dark
+    second: {fileID: 2100000, guid: 364c1cad2aca3d54c8747c753ddb3c27, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Car windshield glass
+    second: {fileID: 2100000, guid: 5a428cb60c9aa124896bce1878b2aaa6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Disc details
+    second: {fileID: 2100000, guid: bf7bc5617558521459b12ae0947ec3e7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_2
+    second: {fileID: 2100000, guid: d6d2681be5da0b24d82cfa041f615d18, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_3
+    second: {fileID: 2100000, guid: b6dfd84683ffec44a94bd2f16aa655b4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_4
+    second: {fileID: 2100000, guid: e285fb20633f76c4d9c2702ee9f4a110, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Interior_1
+    second: {fileID: 2100000, guid: 279328f574aac604bb483a8a4717d107, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Interior_2
+    second: {fileID: 2100000, guid: d70fb99e236606e43b662d3d01aae3eb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KAMA
+    second: {fileID: 2100000, guid: 58bc353fb8cd4cb459433251d626985b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KAMA wall
+    second: {fileID: 2100000, guid: 2311f1a520d700246bea3a4226875a8d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Lock.001
+    second: {fileID: 2100000, guid: e8d5f052d47c82f4bb14260fb4f45b7e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_admiral.074
+    second: {fileID: 2100000, guid: cb242cf25fc86b44b8a85b17f9f25003, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material
+    second: {fileID: 2100000, guid: fc57cc5d9ed604248876db4d1f63dd89, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material #301
+    second: {fileID: 2100000, guid: 66052ec4461a2434089e6e3ef85ce373, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material #404
+    second: {fileID: 2100000, guid: 287a9c18fe6ebd344a5628fa03ccabaf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material #565
+    second: {fileID: 2100000, guid: c2f2c275da9103c43ae06f4621cb22da, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material.001
+    second: {fileID: 2100000, guid: f1a60cf5e7904b14881180f339a63a70, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material.003
+    second: {fileID: 2100000, guid: baf441ff0b4c3b8429af5eeca7a49810, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material.004
+    second: {fileID: 2100000, guid: 435d15ea83d3ccb4686dad4171566ee4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Paint
+    second: {fileID: 2100000, guid: 3ee4555a9b4c00846bf78c7d79e65d0f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Plastic Glass Shader
+    second: {fileID: 2100000, guid: 3b43d650db49d704c9e70f2424d2e572, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rusty brake
+    second: {fileID: 2100000, guid: 2d93d4f207ab7f744920d2acbee01e67, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: rims
+    second: {fileID: 2100000, guid: 1879195f5b0f57d4fba957ed54bedc37, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: turn signals
+    second: {fileID: 2100000, guid: 3eec9110275ef7a4cae8f1f0dffcb921, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
