@@ -38,6 +38,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     private RewardedAd rewardedAd;
     private bool waitingForRewardedAd;
     private bool rewardGranted;
+    private System.Action rewardedPointsCallback;
     private float previousListenerVolume = 1f;
     private CarTuningMenu comfortMenu;
 
@@ -163,6 +164,12 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         ShowRewardedAd();
     }
 
+    public void RequestRewardedPoints(System.Action onGranted)
+    {
+        rewardedPointsCallback = onGranted;
+        WatchRewardedAd();
+    }
+
     public void ResetPointsForTests()
     {
         DriftScoreManager.ResetPersistentPoints(1000);
@@ -173,18 +180,19 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
                 CarTuningManager.Reset(i);
             }
         if (mapSelectionPanel != null) mapSelectionPanel.ResetUnlocksForTests();
+        ShowCar();
         SetShopMessage("Очки сброшены для теста.");
         RefreshShopUI();
         if (mapSelectionPanel != null) mapSelectionPanel.RefreshShopUI();
+        if (comfortMenu != null) comfortMenu.RefreshUI();
     }
 
     public int SelectedCarIndex => carIndex;
     public int SelectedCarCost => GetCarCost(carIndex);
     public bool SelectedCarIsUnlocked => DriftScoreManager.IsCarUnlocked(carIndex);
     public int AvailableCarCount => carPrefabs == null ? 0 : carPrefabs.Length;
-    public float SelectedCarComfort01 => AvailableCarCount <= 1
-        ? 0f
-        : Mathf.Clamp01((float)carIndex / (AvailableCarCount - 1));
+    public int TotalPoints => DriftScoreManager.TotalScore;
+    public int RewardedPoints => rewardedPoints;
 
     private int GetCarCost(int index)
     {
@@ -219,6 +227,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         }
         if (rewardedButton != null)
             rewardedButton.gameObject.SetActive(!unlocked && DriftScoreManager.TotalScore < SelectedCarCost);
+        if (comfortMenu != null) comfortMenu.RefreshUI();
     }
 
     private void SetShopMessage(string message)
@@ -239,7 +248,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         {
             preview = Instantiate(carPrefabs[carIndex], previewPoint.position, previewPoint.rotation, transform);
             CarController previewCar = preview.GetComponentInChildren<CarController>();
-            if (previewCar != null) previewCar.ApplyComfortProgression(carIndex, carPrefabs.Length);
+            if (previewCar != null) previewCar.ApplyTuning(carIndex);
         }
     }
 
@@ -247,6 +256,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     {
         ShowCar();
         RefreshShopUI();
+        if (comfortMenu != null) comfortMenu.RefreshUI();
     }
 
     private void PrepareRewardedAd()
@@ -265,7 +275,15 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
                 rewardedAd = ad;
                 if (waitingForRewardedAd) ShowRewardedAd();
             },
-            error => Debug.LogWarning($"[WinterDrift] Rewarded ad failed to load: {error.Message}"));
+            error =>
+            {
+                Debug.LogWarning($"[WinterDrift] Rewarded ad failed to load: {error.Message}");
+                if (waitingForRewardedAd)
+                {
+                    waitingForRewardedAd = false;
+                    rewardedPointsCallback = null;
+                }
+            });
     }
 
     private void ShowRewardedAd()
@@ -298,16 +316,21 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         Debug.Log($"[WinterDrift] Rewarded ad reward: +{amount} points. Total: {DriftScoreManager.TotalScore}");
         RefreshShopUI();
         if (mapSelectionPanel != null) mapSelectionPanel.RefreshShopUI();
+        System.Action callback = rewardedPointsCallback;
+        rewardedPointsCallback = null;
+        if (callback != null) callback();
     }
 
     private void OnRewardedDismissed(object sender, System.EventArgs args)
     {
+        if (!rewardGranted) rewardedPointsCallback = null;
         CleanupRewardedAd(sender as RewardedAd);
     }
 
     private void OnRewardedFailedToShow(object sender, AdFailureEventArgs args)
     {
         Debug.LogWarning($"[WinterDrift] Rewarded ad failed to show: {args.Message}");
+        rewardedPointsCallback = null;
         CleanupRewardedAd(sender as RewardedAd);
     }
 
@@ -350,8 +373,8 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
         GameObject spawned = Instantiate(carToSpawn, spawn.transform.position, spawn.transform.rotation);
         CarController carController = spawned.GetComponentInChildren<CarController>();
-		if (carController != null)
-			carController.ApplyComfortProgression(carIndex, carPrefabs.Length);
+        if (carController != null)
+            carController.ApplyTuning(carIndex);
         if (carController != null && GameController.Instance != null)
             GameController.Instance.SetPlayerCar(carController);
         waitingForMap = false;

@@ -14,6 +14,7 @@ public static class CarTuningManager
     // experience: the first upgrade makes the car forgiving, later upgrades
     // provide stronger control without making the starter car overpowered.
     public const int MaxLevel = 4;
+    public const float MaxBonus = 0.24f;
 
     private const string KeyPrefix = "WinterDrift.Tuning.";
 
@@ -24,12 +25,17 @@ public static class CarTuningManager
 
     public static float GetBonus(int carIndex, CarTuningStat stat)
     {
-        switch (GetLevel(carIndex, stat))
+        return GetBonusForLevel(GetLevel(carIndex, stat));
+    }
+
+    public static float GetBonusForLevel(int level)
+    {
+        switch (Mathf.Clamp(level, 0, MaxLevel))
         {
-            case 1: return 0.08f;
-            case 2: return 0.18f;
-            case 3: return 0.30f;
-            case 4: return 0.45f;
+            case 1: return 0.05f;
+            case 2: return 0.10f;
+            case 3: return 0.16f;
+            case 4: return MaxBonus;
             default: return 0f;
         }
     }

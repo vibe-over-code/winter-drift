@@ -26,9 +26,9 @@ public class CarController :MonoBehaviour
 	DriveType DriveType { get { return CarConfig.DriveType; } }
 	bool AutomaticGearBox { get { return CarConfig.AutomaticGearBox; } }
 	AnimationCurve MotorTorqueFromRpmCurve { get { return CarConfig.MotorTorqueFromRpmCurve; } }
-	float MaxRPM { get { return CarConfig.MaxRPM; } }
+	float MaxRPM { get { return CarConfig.MaxRPM * (1f + TopSpeedBonus); } }
 	float MinRPM { get { return CarConfig.MinRPM; } }
-	float CutOffRPM { get { return CarConfig.CutOffRPM; } }
+	float CutOffRPM { get { return CarConfig.CutOffRPM * (1f + TopSpeedBonus); } }
 	float CutOffOffsetRPM { get { return CarConfig.CutOffOffsetRPM; } }
 	float RpmToNextGear { get { return CarConfig.RpmToNextGear; } }
 	float RpmToPrevGear { get { return CarConfig.RpmToPrevGear; } }
@@ -45,14 +45,15 @@ public class CarController :MonoBehaviour
 	#region Properties of drif Settings
 
 	bool EnableSteerAngleMultiplier { get { return CarConfig.EnableSteerAngleMultiplier; } }
-	float MinSteerAngleMultiplier { get { return Mathf.Lerp(CarConfig.MinSteerAngleMultiplier, Mathf.Max(CarConfig.MinSteerAngleMultiplier, 0.18f), CarComfort01); } }
+	float Handling01 { get { return Mathf.Clamp01(HandlingBonus / CarTuningManager.MaxBonus); } }
+	float MinSteerAngleMultiplier { get { return Mathf.Lerp(CarConfig.MinSteerAngleMultiplier, Mathf.Max(CarConfig.MinSteerAngleMultiplier, 0.16f), Handling01); } }
 	float MaxSteerAngleMultiplier { get { return CarConfig.MaxSteerAngleMultiplier; } }
 	float MaxSpeedForMinAngleMultiplier { get { return CarConfig.MaxSpeedForMinAngleMultiplier; } }
-	float SteerAngleChangeSpeed { get { return CarConfig.SteerAngleChangeSpeed * Mathf.Lerp(1f, 1.30f, CarComfort01); } }
+	float SteerAngleChangeSpeed { get { return CarConfig.SteerAngleChangeSpeed * Mathf.Lerp(1f, 1.15f, Handling01); } }
 	float MinSpeedForSteerHelp { get { return CarConfig.MinSpeedForSteerHelp; } }
-	float HelpSteerPower { get { return Mathf.Clamp01(CarConfig.HelpSteerPower + Mathf.Lerp(0f, 0.25f, CarComfort01)); } }
-	float OppositeAngularVelocityHelpPower { get { return CarConfig.OppositeAngularVelocityHelpPower * Mathf.Lerp(1f, 1.60f, CarComfort01); } }
-	float PositiveAngularVelocityHelpPower { get { return CarConfig.PositiveAngularVelocityHelpPower * Mathf.Lerp(1f, 1.45f, CarComfort01); } }
+	float HelpSteerPower { get { return Mathf.Clamp01(CarConfig.HelpSteerPower + Mathf.Lerp(0f, 0.12f, Handling01)); } }
+	float OppositeAngularVelocityHelpPower { get { return CarConfig.OppositeAngularVelocityHelpPower * Mathf.Lerp(1f, 1.35f, Handling01); } }
+	float PositiveAngularVelocityHelpPower { get { return CarConfig.PositiveAngularVelocityHelpPower * Mathf.Lerp(1f, 1.25f, Handling01); } }
 	float MaxAngularVelocityHelpAngle { get { return CarConfig.MaxAngularVelocityHelpAngle; } }
 	float AngularVelucityInMaxAngle { get { return CarConfig.AngularVelucityInMaxAngle; } }
 	float AngularVelucityInMinAngle { get { return CarConfig.AngularVelucityInMinAngle; } }
@@ -89,7 +90,9 @@ public class CarController :MonoBehaviour
 	float CurrentAcceleration;
 	float CurrentBrake;
     bool InHandBrake;
-	float CarComfort01;
+	float AccelerationBonus;
+	float TopSpeedBonus;
+	float HandlingBonus;
 
     int FirstDriveWheel;
 	int LastDriveWheel;
@@ -142,10 +145,12 @@ public class CarController :MonoBehaviour
 		}
 	}
 
-	/// <summary>Sets this car's evenly distributed comfort position in the garage roster.</summary>
-	public void ApplyComfortProgression(int carIndex, int carCount)
+	/// <summary>Applies the persistent tuning upgrades purchased for this car.</summary>
+	public void ApplyTuning(int carIndex)
 	{
-		CarComfort01 = carCount <= 1 ? 0f : Mathf.Clamp01((float)carIndex / (carCount - 1));
+		AccelerationBonus = CarTuningManager.GetBonus(carIndex, CarTuningStat.Acceleration);
+		TopSpeedBonus = CarTuningManager.GetBonus(carIndex, CarTuningStat.TopSpeed);
+		HandlingBonus = CarTuningManager.GetBonus(carIndex, CarTuningStat.Handling);
 	}
 
 	/// <summary>
@@ -358,7 +363,7 @@ public class CarController :MonoBehaviour
 				CurrentBrake = 0;
 
 				float motorTorqueFromRpm = MotorTorqueFromRpmCurve.Evaluate (EngineRPM * 0.001f);
-				var motorTorque = CurrentAcceleration * (motorTorqueFromRpm * (MaxMotorTorque * AllGearsRatio[CurrentGearIndex]));
+				var motorTorque = CurrentAcceleration * (motorTorqueFromRpm * (MaxMotorTorque * (1f + AccelerationBonus) * AllGearsRatio[CurrentGearIndex]));
 				if (Mathf.Abs (minRPM) * AllGearsRatio[CurrentGearIndex] > MaxRPM)
 				{
 					motorTorque = 0;
