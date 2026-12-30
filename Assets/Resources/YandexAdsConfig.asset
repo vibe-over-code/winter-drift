@@ -15,6 +15,6 @@ MonoBehaviour:
   rewardedAdUnitId: 
   bannerAdUnitId: 
   appOpenAdUnitId: 
-  userConsent: 1
+  privacyPolicyUrl: https://vibe-over-code.github.io/winter-drift/privacy.html
   ageRestricted: 0
   locationTracking: 0

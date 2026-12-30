@@ -7,6 +7,7 @@ public sealed class YandexAdsConfig : ScriptableObject
     private const string ResourceName = "YandexAdsConfig";
     private const string TestInterstitialId = "demo-interstitial-yandex";
     private const string TestRewardedId = "demo-rewarded-yandex";
+    private const string ConsentKey = "WinterDrift.Ads.PersonalDataConsent";
     private static YandexAdsConfig instance;
 
     [Header("Mode")]
@@ -22,7 +23,8 @@ public sealed class YandexAdsConfig : ScriptableObject
     [SerializeField] private string appOpenAdUnitId = "";
 
     [Header("Privacy")]
-    [SerializeField] private bool userConsent = true;
+    [Tooltip("URL of the Russian privacy policy shown by the consent form.")]
+    [SerializeField] private string privacyPolicyUrl = "";
     [SerializeField] private bool ageRestricted = false;
     [SerializeField] private bool locationTracking = false;
 
@@ -37,9 +39,11 @@ public sealed class YandexAdsConfig : ScriptableObject
 
     public static bool UseTestAdUnits => Current != null && Current.useTestAdUnits;
     public static bool SimulateAdsInEditor => Current == null || Current.simulateAdsInEditor;
-    public static bool UserConsent => Current == null || Current.userConsent;
     public static bool AgeRestricted => Current != null && Current.ageRestricted;
     public static bool LocationTracking => Current != null && Current.locationTracking;
+    public static string PrivacyPolicyUrl => Current == null ? string.Empty : Current.privacyPolicyUrl;
+    public static bool HasStoredConsent => PlayerPrefs.HasKey(ConsentKey);
+    public static bool StoredConsent => PlayerPrefs.GetInt(ConsentKey, 0) == 1;
     public static string InterstitialAdUnitId => Resolve(Current == null ? null : Current.interstitialAdUnitId, TestInterstitialId);
     public static string RewardedAdUnitId => Resolve(Current == null ? null : Current.rewardedAdUnitId, TestRewardedId);
     public static string BannerAdUnitId => Current == null ? string.Empty : Clean(Current.bannerAdUnitId);
@@ -49,9 +53,16 @@ public sealed class YandexAdsConfig : ScriptableObject
 
     public static void ApplySdkPrivacySettings()
     {
-        YandexMobileAds.YandexAds.SetUserConsent(UserConsent);
+        YandexMobileAds.YandexAds.SetUserConsent(HasStoredConsent ? StoredConsent : false);
         YandexMobileAds.YandexAds.SetAgeRestricted(AgeRestricted);
         YandexMobileAds.YandexAds.SetLocationTracking(LocationTracking);
+    }
+
+    public static void SaveConsent(bool consent)
+    {
+        PlayerPrefs.SetInt(ConsentKey, consent ? 1 : 0);
+        PlayerPrefs.Save();
+        YandexMobileAds.YandexAds.SetUserConsent(consent);
     }
 
     private static string Resolve(string productionId, string testId) => UseTestAdUnits ? testId : Clean(productionId);
