@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4f1a7d2e9b34c5f8a6d0e1b2c3d4e5f, type: 3}
+  m_Name: MusicLibrary
+  m_EditorClassIdentifier: 
+  menuTracks:
+  - {fileID: 8300000, guid: 9b3944328f6b5464c83d7e22d05fb191, type: 3}
+  raceTracks:
+  - {fileID: 8300000, guid: 0067190f93a33d14f911bbfbd98ac0f4, type: 3}
+  - {fileID: 8300000, guid: ad2514bf9c20b434fbb6249d7941f393, type: 3}
+  - {fileID: 8300000, guid: f0e484091a30b514eb735f3e095d55d5, type: 3}

@@ -15731,7 +15731,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294966258
   m_fontColor: {r: 0.95, g: 0.985, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -31018,6 +31018,11 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 33999345230033813, guid: 57bd2c65f4494e249a39284b8bee0d39,
+        type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2179973436043234824, guid: 57bd2c65f4494e249a39284b8bee0d39,
         type: 3}
       propertyPath: NextCarButton

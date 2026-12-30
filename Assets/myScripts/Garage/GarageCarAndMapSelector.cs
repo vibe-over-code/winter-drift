@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -67,6 +68,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
     private void Start()
     {
+        YandexAdsConfig.ApplySdkPrivacySettings();
         if (buyCarButton != null) { buyCarButton.onClick.RemoveListener(BuySelectedCar); buyCarButton.onClick.AddListener(BuySelectedCar); }
         if (rewardedButton != null) { rewardedButton.onClick.RemoveListener(WatchRewardedAd); rewardedButton.onClick.AddListener(WatchRewardedAd); }
         if (resetPointsButton != null) { resetPointsButton.onClick.RemoveListener(ResetPointsForTests); resetPointsButton.onClick.AddListener(ResetPointsForTests); }
@@ -123,6 +125,14 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         if (preview != null) Destroy(preview);
         preview = null;
         waitingForMap = true;
+        StartCoroutine(LoadSceneAfterMusicFade(sceneName));
+    }
+
+    private IEnumerator LoadSceneAfterMusicFade(string sceneName)
+    {
+        if (MusicManager.Instance != null)
+            yield return MusicManager.Instance.FadeOutForSceneTransition();
+
         SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
     }
 
@@ -268,8 +278,16 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     private void LoadRewardedAd()
     {
         if (rewardedAdLoader == null || rewardedAd != null) return;
+        string adUnitId = YandexAdsConfig.RewardedAdUnitId;
+        if (string.IsNullOrEmpty(adUnitId))
+        {
+            Debug.LogWarning("[WinterDrift] Rewarded ad ID is empty. Fill Resources/YandexAdsConfig.asset.");
+            waitingForRewardedAd = false;
+            rewardedPointsCallback = null;
+            return;
+        }
         rewardedAdLoader.LoadAd(
-            new AdRequest("demo-rewarded-yandex"),
+            new AdRequest(adUnitId),
             ad =>
             {
                 rewardedAd = ad;
@@ -301,8 +319,11 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         ad.OnAdFailedToShow += OnRewardedFailedToShow;
         ad.Show();
 #if UNITY_EDITOR
+        if (YandexAdsConfig.SimulateAdsInEditor)
+        {
         GrantReward(rewardedPoints);
         CleanupRewardedAd(ad);
+        }
 #endif
     }
 

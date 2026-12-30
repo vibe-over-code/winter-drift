@@ -29,7 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AnimTime: 181.71587
+    - _AnimTime: 40.319168
     - _BorderGlow: 0
     - _BorderSoftness: 1
     - _BorderWidth: 0
@@ -57,6 +57,6 @@ Material:
     - _Accent2: {r: 0.2, g: 0.36, b: 0.72, a: 1}
     - _Color: {r: 0.015, g: 0.038, b: 0.08, a: 0.78}
     - _Color2: {r: 0.03, g: 0.07, b: 0.14, a: 0.74}
-    - _RectSize: {r: 2064.558, g: 1004.37964, b: 0, a: 0}
+    - _RectSize: {r: 1920, g: 934.0541, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

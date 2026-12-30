@@ -12,6 +12,17 @@ public sealed class SnowmanBreakable : MonoBehaviour
     [SerializeField] private bool playSpawnEffect = true;
     [SerializeField, Min(0.01f)] private float spawnDuration = 0.45f;
 
+    [Header("Random look")]
+    [SerializeField] private Texture2D[] outfitVariants;
+    [SerializeField] private Transform head;
+    [SerializeField] private Transform hat;
+    [SerializeField] private Transform leftHand;
+    [SerializeField] private Transform rightHand;
+    [SerializeField, Range(0f, 45f)] private float headTurn = 26f;
+    [SerializeField, Range(0f, 20f)] private float hatTilt = 14f;
+    [SerializeField, Range(0f, 30f)] private float handAngle = 22f;
+    [SerializeField, Range(0f, 0.15f)] private float shapeVariation = 0.07f;
+
     [Header("Impact")]
     [SerializeField, Min(0f)] private float minimumImpactSpeed = 2f;
     [Tooltip("How much of the car speed goes into the pieces")]
@@ -40,6 +51,8 @@ public sealed class SnowmanBreakable : MonoBehaviour
     private Renderer[] snowRenderers;
     private MaterialPropertyBlock propertyBlock;
     private Coroutine appearRoutine;
+    private Texture2D outfitTexture;
+    private Color lookTint = Color.white;
     private Vector3 fullScale;
     private Vector3 prefabScale;
     private Vector3 basePoint;
@@ -50,6 +63,7 @@ public sealed class SnowmanBreakable : MonoBehaviour
     {
         snowRenderers = GetComponentsInChildren<Renderer>(true);
         propertyBlock = new MaterialPropertyBlock();
+        ApplyRandomLook();
         fullScale = transform.localScale;
         prefabScale = transform.localScale;
         MeasureSnowman();
@@ -260,6 +274,61 @@ public sealed class SnowmanBreakable : MonoBehaviour
         size = Mathf.Max(0.1f, bounds.size.y * 0.5f);
     }
 
+    private void ApplyRandomLook()
+    {
+        if (shapeVariation > 0f)
+        {
+            Vector3 baseScale = transform.localScale;
+            float width = Random.Range(1f - shapeVariation, 1f + shapeVariation);
+            float depth = Random.Range(1f - shapeVariation, 1f + shapeVariation);
+            float height = Random.Range(1f - shapeVariation * 0.5f, 1f + shapeVariation);
+            transform.localScale = Vector3.Scale(baseScale, new Vector3(width, height, depth));
+        }
+
+        if (head != null)
+            head.localRotation = Quaternion.Euler(
+                Random.Range(-5f, 5f),
+                Random.Range(-headTurn, headTurn),
+                Random.Range(-5f, 5f));
+
+        if (hat != null)
+        {
+            hat.localRotation = Quaternion.Euler(
+                Random.Range(-hatTilt, hatTilt),
+                Random.Range(0f, 360f),
+                Random.Range(-hatTilt, hatTilt));
+            hat.localPosition += new Vector3(
+                Random.Range(-0.06f, 0.06f),
+                Random.Range(-0.02f, 0.05f),
+                Random.Range(-0.06f, 0.06f));
+        }
+
+        if (leftHand != null)
+            leftHand.localRotation = Quaternion.Euler(
+                Random.Range(-handAngle * 0.5f, handAngle * 0.5f),
+                Random.Range(-handAngle, handAngle),
+                Random.Range(-handAngle, handAngle));
+
+        if (rightHand != null)
+            rightHand.localRotation = Quaternion.Euler(
+                Random.Range(-handAngle * 0.5f, handAngle * 0.5f),
+                Random.Range(-handAngle, handAngle),
+                Random.Range(-handAngle, handAngle));
+
+        // Subtle warm/cool snow tint and brightness variation so even the same outfit looks unique.
+        float temperature = Random.Range(-1f, 1f);
+        Color cool = new Color(0.88f, 0.94f, 1f, 1f);
+        Color warm = new Color(1f, 0.96f, 0.90f, 1f);
+        Color tint = temperature < 0f
+            ? Color.Lerp(Color.white, cool, -temperature)
+            : Color.Lerp(Color.white, warm, temperature);
+        float brightness = Random.Range(0.90f, 1f);
+        lookTint = new Color(tint.r * brightness, tint.g * brightness, tint.b * brightness, 1f);
+
+        if (outfitVariants != null && outfitVariants.Length > 0)
+            outfitTexture = outfitVariants[Random.Range(0, outfitVariants.Length)];
+    }
+
     private void PrepareDissolveMaterials()
     {
         Shader dissolveShader = Shader.Find("WinterDrift/Snow Dissolve");
@@ -276,10 +345,20 @@ public sealed class SnowmanBreakable : MonoBehaviour
                 Material material = new Material(dissolveShader);
                 if (source != null)
                 {
-                    if (source.HasProperty(BaseMapId)) material.SetTexture(BaseMapId, source.GetTexture(BaseMapId));
-                    else if (source.HasProperty(MainTexId)) material.SetTexture(BaseMapId, source.GetTexture(MainTexId));
-                    if (source.HasProperty(BaseColorId)) material.SetColor(BaseColorId, source.GetColor(BaseColorId));
-                    else if (source.HasProperty(ColorId)) material.SetColor(BaseColorId, source.GetColor(ColorId));
+                    Texture baseMap = outfitTexture != null ? outfitTexture
+                        : source.HasProperty(BaseMapId) ? source.GetTexture(BaseMapId)
+                        : source.HasProperty(MainTexId) ? source.GetTexture(MainTexId) : null;
+                    if (baseMap != null) material.SetTexture(BaseMapId, baseMap);
+
+                    Color baseColor = Color.white;
+                    if (source.HasProperty(BaseColorId)) baseColor = source.GetColor(BaseColorId);
+                    else if (source.HasProperty(ColorId)) baseColor = source.GetColor(ColorId);
+                    material.SetColor(BaseColorId, baseColor * lookTint);
+                }
+                else
+                {
+                    if (outfitTexture != null) material.SetTexture(BaseMapId, outfitTexture);
+                    material.SetColor(BaseColorId, lookTint);
                 }
                 dissolveMaterials[i] = material;
                 createdMaterials.Add(material);

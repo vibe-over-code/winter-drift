@@ -18,8 +18,6 @@ public class GameController :MonoBehaviour
 {
 	private const float RaceDurationSeconds = 45f;
 	private const float RewardScoreMultiplier = 1.5f;
-	private const string DemoInterstitialAdUnitId = "demo-interstitial-yandex";
-	private const string DemoRewardedAdUnitId = "demo-rewarded-yandex";
 
 	[SerializeField] KeyCode NextCarKey = KeyCode.N;
 	[SerializeField] UnityEngine.UI.Button NextCarButton;
@@ -65,6 +63,7 @@ public class GameController :MonoBehaviour
 	protected virtual IEnumerator Start ()
 	{
         Application.targetFrameRate = 90;
+		YandexAdsConfig.ApplySdkPrivacySettings();
 
         Instance = this;
 		CreateRewardOfferPopup();
@@ -140,9 +139,16 @@ public class GameController :MonoBehaviour
 	private void LoadDemoInterstitial()
 	{
 		if (m_InterstitialLoader == null || m_Interstitial != null) return;
+		string adUnitId = YandexAdsConfig.InterstitialAdUnitId;
+		if (string.IsNullOrEmpty(adUnitId))
+		{
+			Debug.LogWarning("[WinterDrift] Interstitial ad ID is empty. Fill Resources/YandexAdsConfig.asset.");
+			if (m_AdRequestedAtRaceEnd) ReturnToFirstScene();
+			return;
+		}
 
 		m_InterstitialLoader.LoadAd(
-			new AdRequest(DemoInterstitialAdUnitId),
+			new AdRequest(adUnitId),
 			onLoaded: ad =>
 			{
 				m_Interstitial = ad;
@@ -150,7 +156,7 @@ public class GameController :MonoBehaviour
 			},
 			onFailed: error =>
 			{
-				Debug.LogWarning($"[WinterDrift] Yandex demo interstitial failed to load: {error.Message}");
+				Debug.LogWarning($"[WinterDrift] Yandex interstitial failed to load: {error.Message}");
 				if (m_AdRequestedAtRaceEnd) ReturnToFirstScene();
 			});
 	}
@@ -357,9 +363,20 @@ public class GameController :MonoBehaviour
 	private void LoadRewardedAd()
 	{
 		if (m_RewardedAdLoader == null || m_RewardedAd != null || m_RewardedAdLoading) return;
+		string adUnitId = YandexAdsConfig.RewardedAdUnitId;
+		if (string.IsNullOrEmpty(adUnitId))
+		{
+			Debug.LogWarning("[WinterDrift] Rewarded ad ID is empty. Fill Resources/YandexAdsConfig.asset.");
+			if (m_RewardedAdRequested)
+			{
+				m_RewardedAdRequested = false;
+				ReturnToFirstScene();
+			}
+			return;
+		}
 		m_RewardedAdLoading = true;
 		m_RewardedAdLoader.LoadAd(
-			new AdRequest(DemoRewardedAdUnitId),
+			new AdRequest(adUnitId),
 			onLoaded: ad =>
 			{
 				m_RewardedAdLoading = false;
@@ -369,7 +386,7 @@ public class GameController :MonoBehaviour
 			onFailed: error =>
 			{
 				m_RewardedAdLoading = false;
-				Debug.LogWarning($"[WinterDrift] Yandex demo rewarded ad failed to load: {error.Message}");
+				Debug.LogWarning($"[WinterDrift] Yandex rewarded ad failed to load: {error.Message}");
 				if (m_RewardedAdRequested)
 				{
 					m_RewardedAdRequested = false;
@@ -391,11 +408,14 @@ public class GameController :MonoBehaviour
 		ad.OnAdDismissed += OnRewardedAdDismissed;
 		ad.OnAdFailedToShow += OnRewardedAdFailedToShow;
 		ad.Show();
-#if UNITY_EDITOR
+		#if UNITY_EDITOR
 		// The Yandex SDK dummy client does not emit ad callbacks in the Editor.
-		OnRewardedAdReward(ad, null);
-		CleanupRewardedAd(ad);
-		ReturnToFirstScene();
+		if (YandexAdsConfig.SimulateAdsInEditor)
+		{
+			OnRewardedAdReward(ad, null);
+			CleanupRewardedAd(ad);
+			ReturnToFirstScene();
+		}
 #endif
 	}
 
@@ -441,6 +461,12 @@ public class GameController :MonoBehaviour
 
 	private IEnumerator FadeAudioForRaceEnd()
 	{
+		if (MusicManager.Instance != null)
+		{
+			yield return MusicManager.Instance.FadeOutForSceneTransition();
+			yield break;
+		}
+
 		AudioSource[] audioSources = FindObjectsOfType<AudioSource>(true);
 		float[] startVolumes = new float[audioSources.Length];
 		for (int i = 0; i < audioSources.Length; i++)
@@ -480,10 +506,11 @@ public class GameController :MonoBehaviour
 		ad.OnAdDismissed += OnDemoInterstitialDismissed;
 		ad.OnAdFailedToShow += OnDemoInterstitialFailedToShow;
 		ad.Show();
-#if UNITY_EDITOR
+		#if UNITY_EDITOR
 		// The Yandex SDK does not display ads in the Unity Editor and the dummy client
 		// does not emit a dismiss callback, so keep the editor flow testable.
-		ReturnToFirstScene();
+		if (YandexAdsConfig.SimulateAdsInEditor)
+			ReturnToFirstScene();
 #endif
 	}
 

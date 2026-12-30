@@ -637,6 +637,18 @@ MonoBehaviour:
   impactSoundVolume: 1
   crumbleDelay: 2
   crumbleDuration: 0.7
+  outfitVariants:
+  - {fileID: 2800000, guid: 1f3b1f98223628c4483f990c3eb75020, type: 3}
+  - {fileID: 2800000, guid: 8324a3e3029c3774eafa1e8d260de875, type: 3}
+  - {fileID: 2800000, guid: 2c327adf30f99a54eaa782aa9923c64c, type: 3}
+  head: {fileID: 5923512349776510892}
+  hat: {fileID: 238756440167121919}
+  leftHand: {fileID: 277985078767400764}
+  rightHand: {fileID: 5137634351449492062}
+  headTurn: 26
+  hatTilt: 14
+  handAngle: 22
+  shapeVariation: 0.07
 --- !u!1 &7633257582491751737
 GameObject:
   m_ObjectHideFlags: 0
