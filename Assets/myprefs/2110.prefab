@@ -129,7 +129,7 @@ MonoBehaviour:
   BackFireParticles:
   - {fileID: 7225968850467155973}
   CarConfig:
-    MaxSteerAngle: 36
+    MaxSteerAngle: 38
     DriveType: 2
     AutomaticGearBox: 1
     MaxMotorTorque: 650
@@ -200,7 +200,7 @@ MonoBehaviour:
     MaxSpeedForMinAngleMultiplier: 250
     SteerAngleChangeSpeed: 190
     MinSpeedForSteerHelp: 20
-    HelpSteerPower: 0.62
+    HelpSteerPower: 0.6
     OppositeAngularVelocityHelpPower: 0.2
     PositiveAngularVelocityHelpPower: -0.1
     MaxAngularVelocityHelpAngle: 90

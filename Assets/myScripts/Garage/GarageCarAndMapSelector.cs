@@ -248,7 +248,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         {
             preview = Instantiate(carPrefabs[carIndex], previewPoint.position, previewPoint.rotation, transform);
             CarController previewCar = preview.GetComponentInChildren<CarController>();
-            if (previewCar != null) previewCar.ApplyTuning(carIndex);
+            if (previewCar != null) previewCar.ApplyTuning(carIndex, carPrefabs.Length);
         }
     }
 
@@ -374,7 +374,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         GameObject spawned = Instantiate(carToSpawn, spawn.transform.position, spawn.transform.rotation);
         CarController carController = spawned.GetComponentInChildren<CarController>();
         if (carController != null)
-            carController.ApplyTuning(carIndex);
+            carController.ApplyTuning(carIndex, carPrefabs.Length);
         if (carController != null && GameController.Instance != null)
             GameController.Instance.SetPlayerCar(carController);
         waitingForMap = false;

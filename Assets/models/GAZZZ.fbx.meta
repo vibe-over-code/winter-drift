@@ -14,6 +14,21 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: wheels
     second: {fileID: 2100000, guid: 487c95f6e0586dc43ace13081fa55806, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: gazzz_paint
+    second: {fileID: 2100000, guid: 607b75a8b4c74f569b296a3fbaf5e9f1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: gazzz_chrome
+    second: {fileID: 2100000, guid: ad9f365fef0d4e6c9b61193d47c501f7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: gazzz_glass
+    second: {fileID: 2100000, guid: 7559833e67474daca7e8e8b2e554a323, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

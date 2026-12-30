@@ -4992,7 +4992,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &5113259075464814092
 Transform:
   m_ObjectHideFlags: 0
@@ -5481,10 +5481,10 @@ MonoBehaviour:
   BackFireParticles:
   - {fileID: 5295257150419501213}
   CarConfig:
-    MaxSteerAngle: 40
+    MaxSteerAngle: 38
     DriveType: 2
     AutomaticGearBox: 1
-    MaxMotorTorque: 920
+    MaxMotorTorque: 650
     MotorTorqueFromRpmCurve:
       serializedVersion: 2
       m_Curve:
@@ -5527,14 +5527,14 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    MaxRPM: 8000
+    MaxRPM: 7000
     MinRPM: 700
-    CutOffRPM: 7500
+    CutOffRPM: 6600
     CutOffOffsetRPM: 500
     CutOffTime: 0.1
     ProbabilityBackfire: 0.2
-    RpmToNextGear: 7350
-    RpmToPrevGear: 4000
+    RpmToNextGear: 6500
+    RpmToPrevGear: 3500
     MaxForwardSlipToBlockChangeGear: 0.25
     RpmEngineToRpmWheelsLerpSpeed: 15
     GearsRatio:
@@ -5543,16 +5543,16 @@ MonoBehaviour:
     - 1.67
     - 1.312
     - 1
-    MainRatio: 2.78
+    MainRatio: 3.09
     ReversGearRatio: 4
     MaxBrakeTorque: 1700
     EnableSteerAngleMultiplier: 1
     MinSteerAngleMultiplier: 0.05
     MaxSteerAngleMultiplier: 1
     MaxSpeedForMinAngleMultiplier: 250
-    SteerAngleChangeSpeed: 250
+    SteerAngleChangeSpeed: 190
     MinSpeedForSteerHelp: 20
-    HelpSteerPower: 0.76
+    HelpSteerPower: 0.6
     OppositeAngularVelocityHelpPower: 0.2
     PositiveAngularVelocityHelpPower: -0.1
     MaxAngularVelocityHelpAngle: 90

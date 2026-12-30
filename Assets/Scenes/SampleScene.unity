@@ -4570,12 +4570,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   carPrefabs:
   - {fileID: 45486493377784925, guid: 240a72617a2e22a4d94d23f817b7dc78, type: 3}
-  - {fileID: 2172450367485946559, guid: e698e9fb1b58f8f40adcd6f1ba8e1d85, type: 3}
   - {fileID: 49143904942759281, guid: 65f882ba60ccf194d987f048503c5a66, type: 3}
+  - {fileID: 2172450367485946559, guid: e698e9fb1b58f8f40adcd6f1ba8e1d85, type: 3}
+  - {fileID: 5165735978793252769, guid: ed39268c0e0e35e4e8d3f2b6777df51b, type: 3}
   previewPoint: {fileID: 2016802301}
   mapSelectionPanel: {fileID: 1495323507}
   spawnObjectName: spawncar
-  carCosts: 00000000204e000050c30000
+  carCosts: 00000000204e000050c3000070110100
   rewardedPoints: 500
   pointsText: {fileID: 1016199281}
   carPriceText: {fileID: 472014175}
