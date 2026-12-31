@@ -44,9 +44,6 @@ public class GameController :MonoBehaviour
 	bool m_RaceStarted;
 	bool m_RaceEnded;
 	bool m_RaceEnding;
-	InterstitialAdLoader m_InterstitialLoader;
-	Interstitial m_Interstitial;
-	bool m_AdRequestedAtRaceEnd;
 	RewardedAdLoader m_RewardedAdLoader;
 	RewardedAd m_RewardedAd;
 	bool m_RewardedAdLoading;
@@ -74,7 +71,6 @@ public class GameController :MonoBehaviour
 		m_RaceEnding = false;
 		if (YandexAdsConfig.HasStoredConsent)
 		{
-			PrepareDemoInterstitial();
 			PrepareRewardedAd();
 		}
 		else
@@ -142,43 +138,10 @@ public class GameController :MonoBehaviour
 	{
 		YandexAdsConfig.ConsentResolved -= OnConsentResolved;
 		if (this == null) return;
-		if (m_InterstitialLoader == null) PrepareDemoInterstitial();
-		else LoadDemoInterstitial();
 		if (m_RewardedAdLoader == null) PrepareRewardedAd();
 		else LoadRewardedAd();
 	}
 
-	private void PrepareDemoInterstitial()
-	{
-		m_InterstitialLoader = new InterstitialAdLoader();
-		LoadDemoInterstitial();
-	}
-
-	private void LoadDemoInterstitial()
-	{
-		if (!YandexAdsConfig.HasStoredConsent) return;
-		if (m_InterstitialLoader == null || m_Interstitial != null) return;
-		string adUnitId = YandexAdsConfig.InterstitialAdUnitId;
-		if (string.IsNullOrEmpty(adUnitId))
-		{
-			Debug.LogWarning("[WinterDrift] Interstitial ad ID is empty. Fill Resources/YandexAdsConfig.asset.");
-			if (m_AdRequestedAtRaceEnd) ReturnToFirstScene();
-			return;
-		}
-
-		m_InterstitialLoader.LoadAd(
-			new AdRequest(adUnitId),
-			onLoaded: ad =>
-			{
-				m_Interstitial = ad;
-				if (m_AdRequestedAtRaceEnd) ShowDemoInterstitial();
-			},
-			onFailed: error =>
-			{
-				Debug.LogWarning($"[WinterDrift] Yandex interstitial failed to load: {error.Message}");
-				if (m_AdRequestedAtRaceEnd) ReturnToFirstScene();
-			});
-	}
 	public void SetPlayerCar(CarController car)
 	{
 		if (car == null) return;
@@ -356,8 +319,6 @@ public class GameController :MonoBehaviour
 	{
 		if (!m_OfferActive) return;
 		HideRewardOffer();
-		// The player chose rewarded: never show an interstitial in this flow.
-		m_AdRequestedAtRaceEnd = false;
 		m_RewardedAdRequested = true;
 		if (m_RewardedAd != null) ShowRewardedAd();
 		else LoadRewardedAd();
@@ -368,9 +329,7 @@ public class GameController :MonoBehaviour
 		if (!m_OfferActive) return;
 		HideRewardOffer();
 		m_RewardedAdRequested = false;
-		m_AdRequestedAtRaceEnd = true;
-		if (m_Interstitial != null) ShowDemoInterstitial();
-		else LoadDemoInterstitial();
+		ReturnToFirstScene();
 	}
 
 	private void PrepareRewardedAd()
@@ -515,48 +474,6 @@ public class GameController :MonoBehaviour
 		m_AudioMutedForAd = true;
 	}
 
-	private void ShowDemoInterstitial()
-	{
-		if (m_Interstitial == null) return;
-
-		Interstitial ad = m_Interstitial;
-		m_Interstitial = null;
-		m_AdRequestedAtRaceEnd = false;
-		MuteAudioForAd();
-		ad.OnAdDismissed += OnDemoInterstitialDismissed;
-		ad.OnAdFailedToShow += OnDemoInterstitialFailedToShow;
-		ad.Show();
-		#if UNITY_EDITOR
-		// The Yandex SDK does not display ads in the Unity Editor and the dummy client
-		// does not emit a dismiss callback, so keep the editor flow testable.
-		if (YandexAdsConfig.SimulateAdsInEditor)
-			ReturnToFirstScene();
-#endif
-	}
-
-	private void OnDemoInterstitialDismissed(object sender, System.EventArgs args)
-	{
-		if (sender is Interstitial ad)
-		{
-			ad.OnAdDismissed -= OnDemoInterstitialDismissed;
-			ad.OnAdFailedToShow -= OnDemoInterstitialFailedToShow;
-			ad.Destroy();
-		}
-		ReturnToFirstScene();
-	}
-
-	private void OnDemoInterstitialFailedToShow(object sender, AdFailureEventArgs args)
-	{
-		Debug.LogWarning($"[WinterDrift] Yandex demo interstitial failed to show: {args.Message}");
-		if (sender is Interstitial ad)
-		{
-			ad.OnAdDismissed -= OnDemoInterstitialDismissed;
-			ad.OnAdFailedToShow -= OnDemoInterstitialFailedToShow;
-			ad.Destroy();
-		}
-		ReturnToFirstScene();
-	}
-
 	private void ReturnToFirstScene()
 	{
 		if (!m_RaceEnding) return;
@@ -582,8 +499,6 @@ public class GameController :MonoBehaviour
 		}
 		if (m_RewardedAdLoader != null) m_RewardedAdLoader.CancelLoading();
 		if (m_RewardedAd != null) m_RewardedAd.Destroy();
-		if (m_InterstitialLoader != null) m_InterstitialLoader.CancelLoading();
-		if (m_Interstitial != null) m_Interstitial.Destroy();
 		if (Instance == this) Instance = null;
 	}
 }
