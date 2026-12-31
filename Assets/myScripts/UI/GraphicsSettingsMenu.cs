@@ -128,13 +128,11 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
     private static void ApplyUltraOnBoot()
     {
         ForceUltraQuality();
-        AudioListener.volume = 1f;
+        AudioListener.volume = PlayerPrefs.GetFloat(PrefKeyMasterVolume, 1f);
+        ApplyRenderScaleToPipeline(PlayerPrefs.GetFloat(PrefKeyRenderScale, 1f));
 
-        // Controls for quality / render scale / volume were removed from the menu.
-        // Drop old saved values so a build installed over an older version is not stuck low/muted.
+        // Quality is always Ultra; do not restore a saved quality preset.
         DeleteLegacyPref(PrefKeyQuality);
-        DeleteLegacyPref(PrefKeyRenderScale);
-        DeleteLegacyPref(PrefKeyMasterVolume);
 
         // One-time reset of the three effect toggles saved by older builds, so an old
         // "off" state cannot survive the update. Later user choices are kept normally.
@@ -163,8 +161,6 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
 
         if (ultraIndex >= 0)
             QualitySettings.SetQualityLevel(ultraIndex, true);
-
-        ApplyRenderScaleToPipeline(1f);
     }
 
     private void Awake()
@@ -185,7 +181,6 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
             Debug.Log("[GraphicsSettingsMenu] GameController не найден — переключатели применяются напрямую к сцене.");
 
         WireCloseButtons();
-        SetupQualityControls();
         SetupRenderScaleSlider();
         SetupMasterVolumeSlider();
         SetupToggles();
@@ -835,10 +830,14 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
         localVfxEnabled = !PlayerPrefs.HasKey(PrefKeyVfxEnabled) || PlayerPrefs.GetInt(PrefKeyVfxEnabled, 1) == 1;
         localParticlesFull = !PlayerPrefs.HasKey(PrefKeyParticlesFull) || PlayerPrefs.GetInt(PrefKeyParticlesFull, 1) == 1;
 
+        float renderScale = Mathf.Clamp(PlayerPrefs.GetFloat(PrefKeyRenderScale, 1f), minRenderScale, 1f);
+        AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefKeyMasterVolume, 1f));
+        ApplyRenderScaleToPipeline(renderScale);
+
         GameController target = GameControllerReflection.Find();
         if (target != null)
         {
-            GameControllerReflection.SetFloat(target, FieldRenderScale, 1f);
+            GameControllerReflection.SetFloat(target, FieldRenderScale, renderScale);
             GameControllerReflection.SetBool(target, FieldShadows, !localShadowsEnabled);
             GameControllerReflection.SetBool(target, FieldVfxOnlySnowmen, !localVfxEnabled);
             GameControllerReflection.SetBool(target, FieldParticleOptimization, !localParticlesFull);

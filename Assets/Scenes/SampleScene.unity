@@ -178,7 +178,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u0420\u0435\u043A\u043B\u0430\u043C\u0430 +500"
+  m_text: "\u0420\u0435\u043A\u043B\u0430\u043C\u0430 +1500"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 1cf8592129db1724f900921a9fb65045, type: 2}
   m_sharedMaterial: {fileID: 4496899454095009115, guid: 1cf8592129db1724f900921a9fb65045,
@@ -4615,7 +4615,7 @@ MonoBehaviour:
   mapSelectionPanel: {fileID: 1495323507}
   spawnObjectName: spawncar
   carCosts: 00000000204e000050c3000070110100
-  rewardedPoints: 500
+  rewardedPoints: 1500
   pointsText: {fileID: 1016199281}
   carPriceText: {fileID: 472014175}
   carPriceBackground: {fileID: 2065973198}
@@ -5949,7 +5949,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u0420\u0435\u043A\u043B\u0430\u043C\u0430 +500"
+  m_text: "\u0420\u0435\u043A\u043B\u0430\u043C\u0430 +1500"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 1cf8592129db1724f900921a9fb65045, type: 2}
   m_sharedMaterial: {fileID: 4496899454095009115, guid: 1cf8592129db1724f900921a9fb65045,

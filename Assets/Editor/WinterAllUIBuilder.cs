@@ -981,7 +981,7 @@ public static class WinterAllUIBuilder
         // ---- buy (gold)
         StyleGarageAction(RectT(c, "buy"), 0f, 270f, 440f, 104f, "UI_ButtonGold.png", "Купить", 42f, "icon_star.png", new Color(0.09f, 0.08f, 0.16f, 1f));
         // ---- reward (gold, wider)
-        StyleGarageAction(RectT(c, "reward"), 0f, 270f, 540f, 104f, "UI_ButtonGold.png", "Реклама +500", 38f, "icon_play.png", new Color(0.09f, 0.08f, 0.16f, 1f));
+        StyleGarageAction(RectT(c, "reward"), 0f, 270f, 540f, 104f, "UI_ButtonGold.png", "Реклама +1500", 38f, "icon_play.png", new Color(0.09f, 0.08f, 0.16f, 1f));
 
         // ---- reset dev button
         var resetRt = RectT(c, "reset");
@@ -1197,7 +1197,7 @@ public static class WinterAllUIBuilder
         var buyRt = RectT(win, "buy (1)");
         StyleMapAction(buyRt, 190f, 440f, 72f, "UI_ButtonCyan.png", "Купить", 34f, DarkText, new Color(0.76f, 0.92f, 1f, 1f));
         var rewardRt = RectT(win, "reward (1)");
-        StyleMapAction(rewardRt, 190f, 520f, 72f, "UI_ButtonGold.png", "Реклама +500", 34f, new Color(0.07f, 0.09f, 0.16f, 1f), new Color(1f, 0.9f, 0.72f, 1f));
+        StyleMapAction(rewardRt, 190f, 520f, 72f, "UI_ButtonGold.png", "Реклама +1500", 34f, new Color(0.07f, 0.09f, 0.16f, 1f), new Color(1f, 0.9f, 0.72f, 1f));
 
         // Sibling order
         frame.transform.SetSiblingIndex(0);

@@ -502,7 +502,7 @@ public sealed class CarTuningMenu : MonoBehaviour
         cancelRect.sizeDelta = new Vector2(210f, 68f);
         cancelButton.onClick.AddListener(CloseAdOffer);
 
-        Button watchButton = CreateTextButton(card.transform, "WatchButton", "СМОТРЕТЬ  +500", buttonGold, 24f, new Color(0.07f, 0.09f, 0.16f, 1f), 360f, 68f);
+        Button watchButton = CreateTextButton(card.transform, "WatchButton", "СМОТРЕТЬ  +1500", buttonGold, 24f, new Color(0.07f, 0.09f, 0.16f, 1f), 360f, 68f);
         RectTransform watchRect = watchButton.GetComponent<RectTransform>();
         watchRect.anchorMin = watchRect.anchorMax = new Vector2(0.5f, 1f);
         watchRect.pivot = new Vector2(0.5f, 1f);

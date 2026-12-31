@@ -19,7 +19,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
     [SerializeField] private string spawnObjectName = "spawncar";
     [SerializeField] private int[] carCosts = { 0, 1000 };
-    [SerializeField] private int rewardedPoints = 500;
+    [SerializeField] private int rewardedPoints = 1500;
 
     [Header("Shop UI - assign in Inspector")]
     [SerializeField] private TMP_Text pointsText;
