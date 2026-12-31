@@ -4614,7 +4614,7 @@ MonoBehaviour:
   previewPoint: {fileID: 2016802301}
   mapSelectionPanel: {fileID: 1495323507}
   spawnObjectName: spawncar
-  carCosts: 00000000204e000050c3000070110100
+  carCosts: 00000000000000000000000000000000
   rewardedPoints: 1500
   pointsText: {fileID: 1016199281}
   carPriceText: {fileID: 472014175}
