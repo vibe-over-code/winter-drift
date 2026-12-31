@@ -58,8 +58,15 @@ public sealed class WinterPanelSurface : MonoBehaviour
         if (!Application.isPlaying || targetGraphic == null)
             return;
 
-        // Accessing Image.material creates a per-instance material, shared by this Image only.
-        runtimeMaterial = targetGraphic.material;
+        // Never modify or destroy the shared material asset: other panels use the same
+        // material and scene changes would leave them with a destroyed material (white UI).
+        Material source = targetGraphic.material;
+        if (source == null)
+            return;
+
+        runtimeMaterial = new Material(source);
+        runtimeMaterial.name = source.name + " (Runtime)";
+        targetGraphic.material = runtimeMaterial;
     }
 
     private void ApplySize()

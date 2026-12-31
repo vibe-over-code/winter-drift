@@ -14,22 +14,39 @@ public sealed class MobileControlsLayoutSettings : MonoBehaviour
     private RectTransform[] buttons;
     private GameObject layoutUi;
     private Slider scaleSlider;
+    private Button openButton;
     private float commonScale = 1f;
+    private bool mobileRootWasActive;
+    private bool[] buttonInteractableStates;
+
+    public bool IsEditingLayout => layoutUi != null;
 
     public void Configure(GameObject root)
     {
         if (root == null || settingsRoot != null) return;
         settingsRoot = root.GetComponent<RectTransform>();
+        if (settingsRoot == null) return;
+
         FindMobileButtons();
+        if (!HasMobileControls()) return;
         BuildOpenButton();
     }
 
     private void FindMobileButtons()
     {
-        MobileControlUI control = FindObjectOfType<MobileControlUI>(true);
-        if (control == null) return;
+        MobileControlUI control = FindFirstObjectByType<MobileControlUI>(FindObjectsInactive.Include);
+        if (control == null)
+        {
+            mobileRoot = null;
+            buttons = null;
+            return;
+        }
         mobileRoot = control.transform as RectTransform;
-        if (mobileRoot == null) return;
+        if (mobileRoot == null)
+        {
+            buttons = null;
+            return;
+        }
 
         buttons = new RectTransform[ButtonNames.Length];
         for (int i = 0; i < ButtonNames.Length; i++)
@@ -44,8 +61,22 @@ public sealed class MobileControlsLayoutSettings : MonoBehaviour
         ApplyCommonScale();
     }
 
+    private bool HasMobileControls()
+    {
+        if (buttons == null || mobileRoot == null) return false;
+        for (int i = 0; i < buttons.Length; i++)
+            if (buttons[i] != null) return true;
+        return false;
+    }
+
     private void BuildOpenButton()
     {
+        if (openButton != null)
+        {
+            openButton.gameObject.SetActive(true);
+            return;
+        }
+
         GameObject buttonObject = CreateUiObject("MobileControlsButton", settingsRoot);
         RectTransform rect = buttonObject.GetComponent<RectTransform>();
         rect.anchorMin = new Vector2(0.5f, 0f);
@@ -58,22 +89,32 @@ public sealed class MobileControlsLayoutSettings : MonoBehaviour
         Button button = buttonObject.AddComponent<Button>();
         button.targetGraphic = image;
         button.onClick.AddListener(OpenLayoutMode);
+        openButton = button;
         AddText(buttonObject.transform, "УПРАВЛЕНИЕ", 22f, Color.white, Vector2.zero, rect.sizeDelta);
     }
 
     private void OpenLayoutMode()
     {
-        if (buttons == null || mobileRoot == null) FindMobileButtons();
-        if (buttons == null || mobileRoot == null || layoutUi != null) return;
+        if (!HasMobileControls()) FindMobileButtons();
+        if (!HasMobileControls() || layoutUi != null) return;
 
+        mobileRootWasActive = mobileRoot.gameObject.activeSelf;
         settingsRoot.gameObject.SetActive(false);
         mobileRoot.gameObject.SetActive(true);
-        mobileRoot.SetAsLastSibling();
-        BuildLayoutUi();
 
+        BuildLayoutUi();
+        mobileRoot.SetAsLastSibling();
+
+        buttonInteractableStates = new bool[buttons.Length];
         for (int i = 0; i < buttons.Length; i++)
         {
             if (buttons[i] == null) continue;
+            Button controlButton = buttons[i].GetComponent<Button>();
+            if (controlButton != null)
+            {
+                buttonInteractableStates[i] = controlButton.interactable;
+                controlButton.interactable = false;
+            }
             MobileControlDragHandle drag = buttons[i].GetComponent<MobileControlDragHandle>();
             if (drag == null) drag = buttons[i].gameObject.AddComponent<MobileControlDragHandle>();
             drag.Configure(mobileRoot, buttons[i], i, this);
@@ -90,6 +131,9 @@ public sealed class MobileControlsLayoutSettings : MonoBehaviour
         root.anchorMax = Vector2.one;
         root.offsetMin = Vector2.zero;
         root.offsetMax = Vector2.zero;
+        Image blocker = layoutUi.AddComponent<Image>();
+        blocker.color = new Color(0.02f, 0.06f, 0.12f, 0.55f);
+        blocker.raycastTarget = true;
 
         AddText(layoutUi.transform, "ПЕРЕТАЩИТЕ КНОПКИ В НУЖНЫЕ МЕСТА", 26f,
             new Color(0.82f, 0.95f, 1f), new Vector2(0f, -55f), new Vector2(900f, 54f));
@@ -156,20 +200,28 @@ public sealed class MobileControlsLayoutSettings : MonoBehaviour
         SavePosition(index, buttons[index]);
     }
 
-    private void FinishLayoutMode()
+    public void FinishLayoutMode()
     {
+        if (layoutUi == null) return;
         if (buttons != null)
         {
             for (int i = 0; i < buttons.Length; i++)
             {
                 if (buttons[i] == null) continue;
+                if (buttonInteractableStates != null && i < buttonInteractableStates.Length)
+                {
+                    Button controlButton = buttons[i].GetComponent<Button>();
+                    if (controlButton != null) controlButton.interactable = buttonInteractableStates[i];
+                }
                 MobileControlDragHandle drag = buttons[i].GetComponent<MobileControlDragHandle>();
                 if (drag != null) drag.enabled = false;
             }
         }
+        buttonInteractableStates = null;
         if (layoutUi != null) Destroy(layoutUi);
         layoutUi = null;
-        settingsRoot.gameObject.SetActive(true);
+        if (settingsRoot != null) settingsRoot.gameObject.SetActive(true);
+        if (mobileRoot != null) mobileRoot.gameObject.SetActive(mobileRootWasActive);
     }
 
     private void LoadPosition(int index)
@@ -208,6 +260,7 @@ public sealed class MobileControlsLayoutSettings : MonoBehaviour
         text.fontSize = size;
         text.color = color;
         text.alignment = TextAlignmentOptions.Center;
+        text.raycastTarget = false;
         return text;
     }
 

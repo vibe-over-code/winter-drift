@@ -33,7 +33,7 @@ public class CarStateUI : MonoBehaviour
         {
             if (SpeedText != null) SpeedText.text = car.SpeedInHour.ToString("000");
             if (CurrentGearText != null) CurrentGearText.text = car.CurrentGear.ToString();
-            if (ScoreText != null) ScoreText.text = $"SCORE {DriftScoreManager.Score}  x{DriftScoreManager.GetMultiplier(car.DriftDuration)}";
+            if (ScoreText != null) ScoreText.text = $"СЧЕТ {DriftScoreManager.Score}  x{DriftScoreManager.GetMultiplier(car.DriftDuration)}";
             currentFrame = 0;
         }
         else currentFrame++;

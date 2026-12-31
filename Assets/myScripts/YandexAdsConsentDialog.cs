@@ -49,11 +49,11 @@ public sealed class YandexAdsConsentDialog : MonoBehaviour
             "\u041f\u043e\u0434\u0440\u043e\u0431\u043d\u043e\u0441\u0442\u0438 \u2014 \u0432 \u041f\u043e\u043b\u0438\u0442\u0438\u043a\u0435 \u043a\u043e\u043d\u0444\u0438\u0434\u0435\u043d\u0446\u0438\u0430\u043b\u044c\u043d\u043e\u0441\u0442\u0438. \u0412\u044b \u043c\u043e\u0436\u0435\u0442\u0435 \u043e\u0442\u043a\u0430\u0437\u0430\u0442\u044c\u0441\u044f; \u0432 \u044d\u0442\u043e\u043c \u0441\u043b\u0443\u0447\u0430\u0435 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u0430\u044f \u0440\u0435\u043a\u043b\u0430\u043c\u0430 \u043e\u0442\u043a\u043b\u044e\u0447\u0430\u0435\u0442\u0441\u044f.",
             new Vector2(0f, 20f), new Vector2(900f, 250f), 25f, TextAlignmentOptions.Center);
 
-        Button policyButton = CreateButton(panel.transform, "\u041f\u043e\u043b\u0438\u0442\u0438\u043a\u0430 \u043a\u043e\u043d\u0444\u0438\u0434\u0435\u043d\u0446\u0438\u0430\u043b\u044c\u043d\u043e\u0441\u0442\u0438", new Vector2(-270f, -210f), new Vector2(360f, 70f));
+        Button policyButton = CreateButton(panel.transform, "\u041f\u043e\u043b\u0438\u0442\u0438\u043a\u0430 \u043a\u043e\u043d\u0444\u0438\u0434\u0435\u043d\u0446\u0438\u0430\u043b\u044c\u043d\u043e\u0441\u0442\u0438", new Vector2(-280f, -210f), new Vector2(360f, 70f));
         policyButton.onClick.AddListener(OpenPolicy);
-        Button declineButton = CreateButton(panel.transform, "\u041d\u0435 \u0441\u043e\u0433\u043b\u0430\u0441\u0435\u043d", new Vector2(0f, -210f), new Vector2(250f, 70f));
+        Button declineButton = CreateButton(panel.transform, "\u041d\u0435 \u0441\u043e\u0433\u043b\u0430\u0441\u0435\u043d", new Vector2(40f, -210f), new Vector2(230f, 70f));
         declineButton.onClick.AddListener(() => Finish(false));
-        Button acceptButton = CreateButton(panel.transform, "\u0421\u043e\u0433\u043b\u0430\u0441\u0435\u043d", new Vector2(270f, -210f), new Vector2(250f, 70f));
+        Button acceptButton = CreateButton(panel.transform, "\u0421\u043e\u0433\u043b\u0430\u0441\u0435\u043d", new Vector2(295f, -210f), new Vector2(230f, 70f));
         acceptButton.onClick.AddListener(() => Finish(true));
     }
 

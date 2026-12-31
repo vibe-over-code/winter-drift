@@ -29,7 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AnimTime: 40.319168
+    - _AnimTime: 12.54367
     - _BorderGlow: 1.15
     - _BorderSoftness: 1.2
     - _BorderWidth: 2.6

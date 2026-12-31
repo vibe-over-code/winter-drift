@@ -72,8 +72,16 @@ public class GameController :MonoBehaviour
 		m_RaceStarted = false;
 		m_RaceEnded = false;
 		m_RaceEnding = false;
-		PrepareDemoInterstitial();
-		PrepareRewardedAd();
+		if (YandexAdsConfig.HasStoredConsent)
+		{
+			PrepareDemoInterstitial();
+			PrepareRewardedAd();
+		}
+		else
+		{
+			YandexAdsConfig.ConsentResolved -= OnConsentResolved;
+			YandexAdsConfig.ConsentResolved += OnConsentResolved;
+		}
 		ApplyVfxMode();
 		ApplyShadowMode();
 		ApplyParticleOptimization();
@@ -130,6 +138,16 @@ public class GameController :MonoBehaviour
 		m_RewardOfferPopup.Initialize(OnRewardOfferClicked);
 	}
 
+	private void OnConsentResolved()
+	{
+		YandexAdsConfig.ConsentResolved -= OnConsentResolved;
+		if (this == null) return;
+		if (m_InterstitialLoader == null) PrepareDemoInterstitial();
+		else LoadDemoInterstitial();
+		if (m_RewardedAdLoader == null) PrepareRewardedAd();
+		else LoadRewardedAd();
+	}
+
 	private void PrepareDemoInterstitial()
 	{
 		m_InterstitialLoader = new InterstitialAdLoader();
@@ -138,6 +156,7 @@ public class GameController :MonoBehaviour
 
 	private void LoadDemoInterstitial()
 	{
+		if (!YandexAdsConfig.HasStoredConsent) return;
 		if (m_InterstitialLoader == null || m_Interstitial != null) return;
 		string adUnitId = YandexAdsConfig.InterstitialAdUnitId;
 		if (string.IsNullOrEmpty(adUnitId))
@@ -362,6 +381,7 @@ public class GameController :MonoBehaviour
 
 	private void LoadRewardedAd()
 	{
+		if (!YandexAdsConfig.HasStoredConsent) return;
 		if (m_RewardedAdLoader == null || m_RewardedAd != null || m_RewardedAdLoading) return;
 		string adUnitId = YandexAdsConfig.RewardedAdUnitId;
 		if (string.IsNullOrEmpty(adUnitId))
@@ -553,6 +573,7 @@ public class GameController :MonoBehaviour
 
 	private void OnDestroy()
 	{
+		YandexAdsConfig.ConsentResolved -= OnConsentResolved;
 		RestoreTimeScale();
 		if (m_AudioMutedForAd)
 		{

@@ -37,6 +37,7 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
     private const string PrefKeyVfxEnabled = "WinterDrift.Graphics.VfxEnabled";
     private const string PrefKeyParticlesFull = "WinterDrift.Graphics.ParticlesFull";
     private const string PrefKeyMasterVolume = "WinterDrift.Audio.MasterVolume";
+    private const string PrefKeyLegacySettingsCleared = "WinterDrift.Settings.LegacyCleared";
 
     [Header("Панель меню")]
     [Tooltip("Объект-корень UI-панели. Должен быть отдельным объектом, а не объектом со скриптом, иначе после скрытия нельзя будет открыть по клавише.")]
@@ -86,6 +87,10 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
     [SerializeField] private bool saveToPlayerPrefs = true;
 
     private GameController controller;
+    private MobileControlsLayoutSettings controlsLayout;
+    private bool localShadowsEnabled = true;
+    private bool localVfxEnabled = true;
+    private bool localParticlesFull = true;
 
     private UnityEngine.ShadowQuality originalQualityShadows = UnityEngine.ShadowQuality.All;
     private readonly Dictionary<Light, LightShadows> originalLightShadows = new Dictionary<Light, LightShadows>();
@@ -120,14 +125,52 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
     private readonly List<ParticleOptimizationSnapshot> particleOptimizationSnapshots = new List<ParticleOptimizationSnapshot>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    private static void ApplySavedMasterVolumeOnBoot()
+    private static void ApplyUltraOnBoot()
     {
-        if (PlayerPrefs.HasKey(PrefKeyMasterVolume))
-            AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefKeyMasterVolume, 1f));
+        ForceUltraQuality();
+        AudioListener.volume = 1f;
+
+        // Controls for quality / render scale / volume were removed from the menu.
+        // Drop old saved values so a build installed over an older version is not stuck low/muted.
+        DeleteLegacyPref(PrefKeyQuality);
+        DeleteLegacyPref(PrefKeyRenderScale);
+        DeleteLegacyPref(PrefKeyMasterVolume);
+
+        // One-time reset of the three effect toggles saved by older builds, so an old
+        // "off" state cannot survive the update. Later user choices are kept normally.
+        if (PlayerPrefs.GetInt(PrefKeyLegacySettingsCleared, 0) == 0)
+        {
+            DeleteLegacyPref(PrefKeyShadowsEnabled);
+            DeleteLegacyPref(PrefKeyVfxEnabled);
+            DeleteLegacyPref(PrefKeyParticlesFull);
+            PlayerPrefs.SetInt(PrefKeyLegacySettingsCleared, 1);
+        }
+
+        PlayerPrefs.Save();
+    }
+
+    private static void DeleteLegacyPref(string key)
+    {
+        if (PlayerPrefs.HasKey(key))
+            PlayerPrefs.DeleteKey(key);
+    }
+
+    public static void ForceUltraQuality()
+    {
+        int ultraIndex = System.Array.IndexOf(QualitySettings.names, "Ultra");
+        if (ultraIndex < 0)
+            ultraIndex = QualitySettings.names.Length - 1;
+
+        if (ultraIndex >= 0)
+            QualitySettings.SetQualityLevel(ultraIndex, true);
+
+        ApplyRenderScaleToPipeline(1f);
     }
 
     private void Awake()
     {
+        ForceUltraQuality();
+
         // Снимки делаем до Start GameController, чтобы было что восстанавливать при выключении оптимизаций.
         CaptureOriginalState();
 
@@ -139,7 +182,7 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
     {
         controller = GameControllerReflection.Find();
         if (controller == null)
-            Debug.LogWarning("[GraphicsSettingsMenu] GameController не найден в сцене. Переключатели теней/VFX/частиц будут недоступны.");
+            Debug.Log("[GraphicsSettingsMenu] GameController не найден — переключатели применяются напрямую к сцене.");
 
         WireCloseButtons();
         SetupQualityControls();
@@ -147,7 +190,7 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
         SetupMasterVolumeSlider();
         SetupToggles();
 
-        MobileControlsLayoutSettings controlsLayout = GetComponent<MobileControlsLayoutSettings>();
+        controlsLayout = GetComponent<MobileControlsLayoutSettings>();
         if (controlsLayout == null)
             controlsLayout = gameObject.AddComponent<MobileControlsLayoutSettings>();
         controlsLayout.Configure(panelRoot);
@@ -157,7 +200,11 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
 
     private void Update()
     {
-        if (toggleKey != KeyCode.None && panelRoot != null && Input.GetKeyDown(toggleKey))
+        if (toggleKey == KeyCode.None || panelRoot == null || !Input.GetKeyDown(toggleKey)) return;
+
+        if (controlsLayout != null && controlsLayout.IsEditingLayout)
+            controlsLayout.FinishLayoutMode();
+        else
             TogglePanel();
     }
 
@@ -187,6 +234,8 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
 
     public void ClosePanel()
     {
+        if (controlsLayout != null && controlsLayout.IsEditingLayout)
+            controlsLayout.FinishLayoutMode();
         if (panelRoot != null)
             panelRoot.SetActive(false);
     }
@@ -295,19 +344,19 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
 
         if (shadowsToggle != null)
         {
-            shadowsToggle.interactable = controller != null;
+            shadowsToggle.interactable = true;
             shadowsToggle.SetIsOnWithoutNotify(IsShadowsEnabled());
         }
 
         if (vfxToggle != null)
         {
-            vfxToggle.interactable = controller != null;
+            vfxToggle.interactable = true;
             vfxToggle.SetIsOnWithoutNotify(IsVfxEnabled());
         }
 
         if (particleToggle != null)
         {
-            particleToggle.interactable = controller != null;
+            particleToggle.interactable = true;
             particleToggle.SetIsOnWithoutNotify(IsParticlesFull());
         }
 
@@ -482,7 +531,7 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
         if (controller != null)
             return !GameControllerReflection.GetBool(controller, FieldShadows, false);
 
-        return QualitySettings.shadows != ShadowQuality.Disable;
+        return localShadowsEnabled;
     }
 
     private void OnShadowsToggleChanged(bool enabled)
@@ -497,6 +546,8 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
 
     private void ApplyShadowsEnabled(bool enabled)
     {
+        localShadowsEnabled = enabled;
+
         if (controller != null)
             GameControllerReflection.SetBool(controller, FieldShadows, !enabled);
 
@@ -506,8 +557,13 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
 
             foreach (Light lightSource in FindObjectsOfType<Light>(true))
             {
-                if (lightSource != null)
-                    lightSource.shadows = LightShadows.None;
+                if (lightSource == null) continue;
+
+                // Snapshot lights spawned after Awake (e.g. car lights) so they can be restored too.
+                if (!originalLightShadows.ContainsKey(lightSource))
+                    originalLightShadows[lightSource] = lightSource.shadows;
+
+                lightSource.shadows = LightShadows.None;
             }
         }
         else
@@ -528,29 +584,23 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
 
     private bool IsVfxEnabled()
     {
-        return controller == null || !GameControllerReflection.GetBool(controller, FieldVfxOnlySnowmen, false);
+        if (controller != null)
+            return !GameControllerReflection.GetBool(controller, FieldVfxOnlySnowmen, false);
+
+        return localVfxEnabled;
     }
 
     private void OnVfxToggleChanged(bool enabled)
     {
-        if (controller == null)
-        {
-            RefreshUI();
-            return;
-        }
+        localVfxEnabled = enabled;
 
-        GameControllerReflection.SetBool(controller, FieldVfxOnlySnowmen, !enabled);
+        if (controller != null)
+            GameControllerReflection.SetBool(controller, FieldVfxOnlySnowmen, !enabled);
 
         if (!enabled)
-        {
-            // GameController сам выключит все VFX/частицы, кроме снеговиков.
-            GameControllerReflection.Invoke(controller, "ApplyVfxMode");
-        }
+            DisableVfxExceptSnowmen();
         else
-        {
-            // Возвращаем состояние VFX/частиц, снятое при старте сцены.
             RestoreVfxState();
-        }
 
         if (saveToPlayerPrefs)
             PlayerPrefs.SetInt(PrefKeyVfxEnabled, enabled ? 1 : 0);
@@ -558,36 +608,85 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
         RefreshUI();
     }
 
+    private void DisableVfxExceptSnowmen()
+    {
+        foreach (VisualEffect effect in FindObjectsOfType<VisualEffect>(true))
+        {
+            if (effect == null || IsSnowmanEffect(effect.transform)) continue;
+
+            EnsureVfxSnapshot(effect);
+            effect.enabled = false;
+        }
+
+        foreach (ParticleSystem particles in FindObjectsOfType<ParticleSystem>(true))
+        {
+            if (particles == null || IsSnowmanEffect(particles.transform)) continue;
+
+            EnsureParticleSnapshots(particles);
+            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+    }
+
+    private static bool IsSnowmanEffect(Transform effectTransform)
+    {
+        for (Transform current = effectTransform; current != null; current = current.parent)
+            if (current.name.IndexOf("Snowman", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                current.name.IndexOf("SnowFX", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+
+        return false;
+    }
+
     // ---------- Частицы ----------
 
     private bool IsParticlesFull()
     {
-        return controller == null || !GameControllerReflection.GetBool(controller, FieldParticleOptimization, false);
+        if (controller != null)
+            return !GameControllerReflection.GetBool(controller, FieldParticleOptimization, false);
+
+        return localParticlesFull;
     }
 
     private void OnParticleToggleChanged(bool full)
     {
-        if (controller == null)
-        {
-            RefreshUI();
-            return;
-        }
+        localParticlesFull = full;
 
-        GameControllerReflection.SetBool(controller, FieldParticleOptimization, !full);
+        if (controller != null)
+            GameControllerReflection.SetBool(controller, FieldParticleOptimization, !full);
 
         if (!full)
-        {
-            GameControllerReflection.Invoke(controller, "ApplyParticleOptimization");
-        }
+            ApplyParticleOptimization();
         else
-        {
             RestoreParticleSettings();
-        }
 
         if (saveToPlayerPrefs)
             PlayerPrefs.SetInt(PrefKeyParticlesFull, full ? 1 : 0);
 
         RefreshUI();
+    }
+
+    private void ApplyParticleOptimization()
+    {
+        foreach (ParticleSystem particles in FindObjectsOfType<ParticleSystem>(true))
+        {
+            if (particles == null) continue;
+
+            EnsureParticleSnapshots(particles);
+
+            ParticleSystem.MainModule main = particles.main;
+            main.maxParticles = Mathf.Max(1, Mathf.RoundToInt(main.maxParticles * 0.25f));
+            main.startSizeMultiplier *= 0.65f;
+
+            ParticleSystem.EmissionModule emission = particles.emission;
+            emission.rateOverTimeMultiplier *= 0.4f;
+            emission.rateOverDistanceMultiplier *= 0.4f;
+
+            ParticleSystemRenderer renderer = particles.GetComponent<ParticleSystemRenderer>();
+            if (renderer == null) continue;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.sortMode = ParticleSystemSortMode.None;
+        }
     }
 
     // ---------- Снимки и восстановление ----------
@@ -616,36 +715,70 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
         foreach (ParticleSystem system in FindObjectsOfType<ParticleSystem>(true))
         {
             if (system == null) continue;
+            EnsureParticleSnapshots(system);
+        }
+    }
 
+    private void EnsureVfxSnapshot(VisualEffect effect)
+    {
+        if (effect == null) return;
+
+        for (int i = 0; i < vfxSnapshots.Count; i++)
+            if (vfxSnapshots[i].effect == effect)
+                return;
+
+        vfxSnapshots.Add(new VfxSnapshot { effect = effect, wasEnabled = effect.enabled });
+    }
+
+    private void EnsureParticleSnapshots(ParticleSystem system)
+    {
+        if (system == null) return;
+
+        bool hasPlayingSnapshot = false;
+        for (int i = 0; i < particlePlayingSnapshots.Count; i++)
+        {
+            if (particlePlayingSnapshots[i].system == system)
+            {
+                hasPlayingSnapshot = true;
+                break;
+            }
+        }
+
+        if (!hasPlayingSnapshot)
+        {
             particlePlayingSnapshots.Add(new ParticlePlayingSnapshot
             {
                 system = system,
                 wasPlaying = system.isPlaying
             });
-
-            ParticleSystem.MainModule main = system.main;
-            ParticleSystem.EmissionModule emission = system.emission;
-            ParticleSystemRenderer renderer = system.GetComponent<ParticleSystemRenderer>();
-
-            ParticleOptimizationSnapshot snapshot = new ParticleOptimizationSnapshot
-            {
-                system = system,
-                maxParticles = main.maxParticles,
-                startSizeMultiplier = main.startSizeMultiplier,
-                rateOverTime = emission.rateOverTimeMultiplier,
-                rateOverDistance = emission.rateOverDistanceMultiplier,
-                renderer = renderer
-            };
-
-            if (renderer != null)
-            {
-                snapshot.shadowCastingMode = renderer.shadowCastingMode;
-                snapshot.receiveShadows = renderer.receiveShadows;
-                snapshot.sortMode = renderer.sortMode;
-            }
-
-            particleOptimizationSnapshots.Add(snapshot);
         }
+
+        for (int i = 0; i < particleOptimizationSnapshots.Count; i++)
+            if (particleOptimizationSnapshots[i].system == system)
+                return;
+
+        ParticleSystem.MainModule main = system.main;
+        ParticleSystem.EmissionModule emission = system.emission;
+        ParticleSystemRenderer renderer = system.GetComponent<ParticleSystemRenderer>();
+
+        ParticleOptimizationSnapshot snapshot = new ParticleOptimizationSnapshot
+        {
+            system = system,
+            maxParticles = main.maxParticles,
+            startSizeMultiplier = main.startSizeMultiplier,
+            rateOverTime = emission.rateOverTimeMultiplier,
+            rateOverDistance = emission.rateOverDistanceMultiplier,
+            renderer = renderer
+        };
+
+        if (renderer != null)
+        {
+            snapshot.shadowCastingMode = renderer.shadowCastingMode;
+            snapshot.receiveShadows = renderer.receiveShadows;
+            snapshot.sortMode = renderer.sortMode;
+        }
+
+        particleOptimizationSnapshots.Add(snapshot);
     }
 
     private void RestoreVfxState()
@@ -690,42 +823,31 @@ public sealed class GraphicsSettingsMenu : MonoBehaviour
 
     private void LoadSavedSettingsBeforeGameController()
     {
-        if (!saveToPlayerPrefs) return;
-
-        if (PlayerPrefs.HasKey(PrefKeyQuality))
+        if (!saveToPlayerPrefs)
         {
-            int savedQuality = Mathf.Clamp(PlayerPrefs.GetInt(PrefKeyQuality), 0, Mathf.Max(0, QualitySettings.names.Length - 1));
-            QualitySettings.SetQualityLevel(savedQuality, true);
+            localShadowsEnabled = true;
+            localVfxEnabled = true;
+            localParticlesFull = true;
+            return;
         }
 
-        if (PlayerPrefs.HasKey(PrefKeyMasterVolume))
-            AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefKeyMasterVolume, 1f));
+        localShadowsEnabled = !PlayerPrefs.HasKey(PrefKeyShadowsEnabled) || PlayerPrefs.GetInt(PrefKeyShadowsEnabled, 1) == 1;
+        localVfxEnabled = !PlayerPrefs.HasKey(PrefKeyVfxEnabled) || PlayerPrefs.GetInt(PrefKeyVfxEnabled, 1) == 1;
+        localParticlesFull = !PlayerPrefs.HasKey(PrefKeyParticlesFull) || PlayerPrefs.GetInt(PrefKeyParticlesFull, 1) == 1;
 
         GameController target = GameControllerReflection.Find();
-        if (target == null) return;
-
-        if (PlayerPrefs.HasKey(PrefKeyRenderScale))
+        if (target != null)
         {
-            float scale = Mathf.Clamp(PlayerPrefs.GetFloat(PrefKeyRenderScale, 1f), minRenderScale, 1f);
-            GameControllerReflection.SetFloat(target, FieldRenderScale, scale);
+            GameControllerReflection.SetFloat(target, FieldRenderScale, 1f);
+            GameControllerReflection.SetBool(target, FieldShadows, !localShadowsEnabled);
+            GameControllerReflection.SetBool(target, FieldVfxOnlySnowmen, !localVfxEnabled);
+            GameControllerReflection.SetBool(target, FieldParticleOptimization, !localParticlesFull);
+            return;
         }
 
-        if (PlayerPrefs.HasKey(PrefKeyShadowsEnabled))
-        {
-            bool shadowsEnabled = PlayerPrefs.GetInt(PrefKeyShadowsEnabled, 0) == 1;
-            GameControllerReflection.SetBool(target, FieldShadows, !shadowsEnabled);
-        }
-
-        if (PlayerPrefs.HasKey(PrefKeyVfxEnabled))
-        {
-            bool vfxEnabled = PlayerPrefs.GetInt(PrefKeyVfxEnabled, 0) == 1;
-            GameControllerReflection.SetBool(target, FieldVfxOnlySnowmen, !vfxEnabled);
-        }
-
-        if (PlayerPrefs.HasKey(PrefKeyParticlesFull))
-        {
-            bool particlesFull = PlayerPrefs.GetInt(PrefKeyParticlesFull, 0) == 1;
-            GameControllerReflection.SetBool(target, FieldParticleOptimization, !particlesFull);
-        }
+        // No GameController in this scene (e.g. garage): apply the saved state directly.
+        if (!localShadowsEnabled) ApplyShadowsEnabled(false);
+        if (!localVfxEnabled) DisableVfxExceptSnowmen();
+        if (!localParticlesFull) ApplyParticleOptimization();
     }
 }

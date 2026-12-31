@@ -73,7 +73,12 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         if (rewardedButton != null) { rewardedButton.onClick.RemoveListener(WatchRewardedAd); rewardedButton.onClick.AddListener(WatchRewardedAd); }
         if (resetPointsButton != null) { resetPointsButton.onClick.RemoveListener(ResetPointsForTests); resetPointsButton.onClick.AddListener(ResetPointsForTests); }
         ShowCar();
-        PrepareRewardedAd();
+        if (YandexAdsConfig.HasStoredConsent) PrepareRewardedAd();
+        else
+        {
+            YandexAdsConfig.ConsentResolved -= OnConsentResolved;
+            YandexAdsConfig.ConsentResolved += OnConsentResolved;
+        }
         RefreshShopUI();
         comfortMenu = gameObject.GetComponent<CarTuningMenu>();
         if (comfortMenu == null) comfortMenu = gameObject.AddComponent<CarTuningMenu>();
@@ -269,6 +274,14 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
         if (comfortMenu != null) comfortMenu.RefreshUI();
     }
 
+    private void OnConsentResolved()
+    {
+        YandexAdsConfig.ConsentResolved -= OnConsentResolved;
+        if (this == null) return;
+        if (rewardedAdLoader == null) PrepareRewardedAd();
+        else LoadRewardedAd();
+    }
+
     private void PrepareRewardedAd()
     {
         rewardedAdLoader = new RewardedAdLoader();
@@ -277,6 +290,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
     private void LoadRewardedAd()
     {
+        if (!YandexAdsConfig.HasStoredConsent) return;
         if (rewardedAdLoader == null || rewardedAd != null) return;
         string adUnitId = YandexAdsConfig.RewardedAdUnitId;
         if (string.IsNullOrEmpty(adUnitId))
@@ -405,6 +419,7 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
     private void OnDestroy()
     {
+        YandexAdsConfig.ConsentResolved -= OnConsentResolved;
         if (rewardedAdLoader != null) rewardedAdLoader.CancelLoading();
         if (rewardedAd != null) rewardedAd.Destroy();
         if (instance == this) instance = null;

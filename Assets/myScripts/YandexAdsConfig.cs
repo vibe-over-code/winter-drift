@@ -51,6 +51,9 @@ public sealed class YandexAdsConfig : ScriptableObject
     public static bool HasInterstitialId => !string.IsNullOrEmpty(InterstitialAdUnitId);
     public static bool HasRewardedId => !string.IsNullOrEmpty(RewardedAdUnitId);
 
+    /// <summary>Raised once the player answers the first-launch consent dialog.</summary>
+    public static event System.Action ConsentResolved;
+
     public static void ApplySdkPrivacySettings()
     {
         YandexMobileAds.YandexAds.SetUserConsent(HasStoredConsent ? StoredConsent : false);
@@ -63,6 +66,7 @@ public sealed class YandexAdsConfig : ScriptableObject
         PlayerPrefs.SetInt(ConsentKey, consent ? 1 : 0);
         PlayerPrefs.Save();
         YandexMobileAds.YandexAds.SetUserConsent(consent);
+        ConsentResolved?.Invoke();
     }
 
     private static string Resolve(string productionId, string testId) => UseTestAdUnits ? testId : Clean(productionId);
