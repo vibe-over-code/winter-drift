@@ -13,6 +13,10 @@ public struct Wheel
 	public Transform WheelView;
 	public float SlipForGenerateParticle;
 	public Vector3 TrailOffset;
+	[Tooltip("Визуальный развал колеса в градусах (отрицательный — верх колеса к центру машины).")]
+	public float CamberAngle;
+	[Tooltip("Развернуть визуал колеса на 180° и снять зеркалирование масштаба (правая сторона).")]
+	public bool FlipVisual;
 
 	public float CurrentMaxSlip { get { return Mathf.Max (CurrentForwardSleep, CurrentSidewaysSleep); } }
 	public float CurrentForwardSleep { get; private set; }
@@ -100,13 +104,37 @@ public struct Wheel
 		}
 	}
 
+	public void InitializeVisual ()
+	{
+		if (WheelView == null) return;
+		Vector3 s = WheelView.localScale;
+		WheelView.localScale = new Vector3 (Mathf.Abs (s.x), Mathf.Abs (s.y), Mathf.Abs (s.z));
+	}
+
 	public void UpdateTransform ()
 	{
+		if (WheelView == null) return;
+
 		Vector3 pos;
 		Quaternion quat;
 		WheelCollider.GetWorldPose (out pos, out quat);
-		WheelView.position = pos;
-		WheelView.rotation = quat;
+
+		// GetWorldPose returns steer * spin. Camber must be applied between them,
+		// so the tilt axis stays fixed in the car frame while the wheel spins.
+		Quaternion baseRot = WheelCollider.transform.rotation;
+		Quaternion steer = Quaternion.AngleAxis (WheelCollider.steerAngle, Vector3.up);
+		Quaternion spin = Quaternion.Inverse (baseRot * steer) * quat;
+		Quaternion visual = baseRot * steer;
+
+		if (!Mathf.Approximately (CamberAngle, 0f))
+			visual *= Quaternion.AngleAxis (CamberAngle, Vector3.forward);
+
+		visual *= spin;
+
+		if (FlipVisual)
+			visual *= Quaternion.AngleAxis (180f, Vector3.up);
+
+		WheelView.SetPositionAndRotation (pos, visual);
 	}
 
 	public void UpdateFrictionConfig (PG_WheelColliderConfig config)

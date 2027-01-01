@@ -118,6 +118,9 @@ public class CarController :MonoBehaviour
 			RearRightWheel
 		};
 
+		for (int i = 0; i < Wheels.Length; i++)
+			Wheels[i].InitializeVisual ();
+
 		//Set drive wheel.
 		switch (DriveType)
 		{
