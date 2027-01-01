@@ -4,68 +4,103 @@ public enum CarTuningStat
 {
     Acceleration,
     TopSpeed,
-    Handling
+    Steering,
+    Grip,
+    Stability
 }
 
-/// <summary>Persistent tuning levels purchased with the same points as cars and maps.</summary>
+/// <summary>
+/// Persistent per-car tuning. Every stat can be moved both ways from its stock
+/// value; the further it is moved, the more expensive the next step is.
+/// </summary>
 public static class CarTuningManager
 {
-    // Four meaningful upgrade steps. The increments grow with the player's
-    // experience: the first upgrade makes the car forgiving, later upgrades
-    // provide stronger control without making the starter car overpowered.
-    public const int MaxLevel = 4;
-    public const float MaxBonus = 0.24f;
+    public const int MaxLevel = 5;
+    public const int BaseStepCost = 80;
+
+    public const float AccelerationStep = 0.08f;
+    public const float TopSpeedStep = 0.05f;
+    public const float SteeringStep = 0.06f;
+    public const float GripStep = 0.08f;
+    public const float StabilityStep = 0.20f;
 
     private const string KeyPrefix = "WinterDrift.Tuning.";
 
     public static int GetLevel(int carIndex, CarTuningStat stat)
     {
-        return Mathf.Clamp(PlayerPrefs.GetInt(GetKey(carIndex, stat), 0), 0, MaxLevel);
+        return Mathf.Clamp(PlayerPrefs.GetInt(GetKey(carIndex, stat), 0), -MaxLevel, MaxLevel);
     }
 
-    public static float GetBonus(int carIndex, CarTuningStat stat)
+    public static float GetMultiplier(CarTuningStat stat, int level)
     {
-        return GetBonusForLevel(GetLevel(carIndex, stat));
-    }
-
-    public static float GetBonusForLevel(int level)
-    {
-        switch (Mathf.Clamp(level, 0, MaxLevel))
+        level = Mathf.Clamp(level, -MaxLevel, MaxLevel);
+        switch (stat)
         {
-            case 1: return 0.05f;
-            case 2: return 0.10f;
-            case 3: return 0.16f;
-            case 4: return MaxBonus;
+            case CarTuningStat.Acceleration: return Mathf.Max(0.1f, 1f + level * AccelerationStep);
+            case CarTuningStat.TopSpeed: return Mathf.Max(0.1f, 1f + level * TopSpeedStep);
+            case CarTuningStat.Steering: return Mathf.Max(0.1f, 1f + level * SteeringStep);
+            case CarTuningStat.Grip: return Mathf.Max(0.1f, 1f + level * GripStep);
+            case CarTuningStat.Stability: return Mathf.Max(0f, 1f + level * StabilityStep);
+            default: return 1f;
+        }
+    }
+
+    public static float GetStepPercent(CarTuningStat stat)
+    {
+        switch (stat)
+        {
+            case CarTuningStat.Acceleration: return AccelerationStep * 100f;
+            case CarTuningStat.TopSpeed: return TopSpeedStep * 100f;
+            case CarTuningStat.Steering: return SteeringStep * 100f;
+            case CarTuningStat.Grip: return GripStep * 100f;
+            case CarTuningStat.Stability: return StabilityStep * 100f;
             default: return 0f;
         }
     }
 
-    public static int GetUpgradeCost(int carIndex, CarTuningStat stat)
+    /// <summary>Total price for moving a stat to the given absolute offset.</summary>
+    public static int GetCostForMagnitude(int magnitude)
     {
-        int level = GetLevel(carIndex, stat);
-        switch (level)
-        {
-            case 0: return 100;
-            case 1: return 175;
-            case 2: return 275;
-            case 3: return 400;
-            default: return 0;
-        }
+        magnitude = Mathf.Clamp(magnitude, 0, MaxLevel);
+        if (magnitude == 0) return 0;
+        return Mathf.RoundToInt(BaseStepCost * Mathf.Pow(magnitude, 1.5f));
     }
 
-    public static bool IsMaxed(int carIndex, CarTuningStat stat)
+    /// <summary>Price of moving one step in the given direction from the current tune.</summary>
+    public static int GetAdjustCost(int carIndex, CarTuningStat stat, int delta)
     {
-        return GetLevel(carIndex, stat) >= MaxLevel;
+        int current = GetLevel(carIndex, stat);
+        int next = Mathf.Clamp(current + delta, -MaxLevel, MaxLevel);
+        if (next == current) return 0;
+        if (next == 0) return 0;
+
+        int nextMagnitude = Mathf.Abs(next);
+        if (current == 0 || Mathf.Sign(current) != Mathf.Sign(next))
+            return GetCostForMagnitude(nextMagnitude);
+
+        int currentMagnitude = Mathf.Abs(current);
+        if (nextMagnitude > currentMagnitude)
+            return GetCostForMagnitude(nextMagnitude) - GetCostForMagnitude(currentMagnitude);
+
+        return 0;
     }
 
-    public static bool TryUpgrade(int carIndex, CarTuningStat stat)
+    public static bool CanAdjust(int carIndex, CarTuningStat stat, int delta)
     {
-        if (carIndex < 0 || IsMaxed(carIndex, stat)) return false;
+        int current = GetLevel(carIndex, stat);
+        int next = Mathf.Clamp(current + delta, -MaxLevel, MaxLevel);
+        return next != current;
+    }
 
-        int cost = GetUpgradeCost(carIndex, stat);
-        if (!DriftScoreManager.TrySpendPoints(cost)) return false;
+    public static bool TryAdjust(int carIndex, CarTuningStat stat, int delta)
+    {
+        if (carIndex < 0 || !CanAdjust(carIndex, stat, delta)) return false;
 
-        PlayerPrefs.SetInt(GetKey(carIndex, stat), GetLevel(carIndex, stat) + 1);
+        int cost = GetAdjustCost(carIndex, stat, delta);
+        if (cost > 0 && !DriftScoreManager.TrySpendPoints(cost)) return false;
+
+        int next = Mathf.Clamp(GetLevel(carIndex, stat) + delta, -MaxLevel, MaxLevel);
+        PlayerPrefs.SetInt(GetKey(carIndex, stat), next);
         PlayerPrefs.Save();
         return true;
     }

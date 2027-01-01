@@ -22,13 +22,13 @@ public class CarController :MonoBehaviour
 	#region Properties of car parameters
 
 	float MaxMotorTorque;
-	float MaxSteerAngle { get { return CarConfig.MaxSteerAngle; } }
+	float MaxSteerAngle { get { return CarConfig.MaxSteerAngle * SteeringMultiplier; } }
 	DriveType DriveType { get { return CarConfig.DriveType; } }
 	bool AutomaticGearBox { get { return CarConfig.AutomaticGearBox; } }
 	AnimationCurve MotorTorqueFromRpmCurve { get { return CarConfig.MotorTorqueFromRpmCurve; } }
-	float MaxRPM { get { return CarConfig.MaxRPM * RosterPowerScale * (1f + TopSpeedBonus); } }
+	float MaxRPM { get { return CarConfig.MaxRPM * RosterPowerScale * TopSpeedMultiplier; } }
 	float MinRPM { get { return CarConfig.MinRPM; } }
-	float CutOffRPM { get { return CarConfig.CutOffRPM * RosterPowerScale * (1f + TopSpeedBonus); } }
+	float CutOffRPM { get { return CarConfig.CutOffRPM * RosterPowerScale * TopSpeedMultiplier; } }
 	float CutOffOffsetRPM { get { return CarConfig.CutOffOffsetRPM; } }
 	float RpmToNextGear { get { return CarConfig.RpmToNextGear; } }
 	float RpmToPrevGear { get { return CarConfig.RpmToPrevGear; } }
@@ -45,22 +45,22 @@ public class CarController :MonoBehaviour
 	#region Properties of drif Settings
 
 	bool EnableSteerAngleMultiplier { get { return CarConfig.EnableSteerAngleMultiplier; } }
-	float Handling01 { get { return Mathf.Clamp01(HandlingBonus / CarTuningManager.MaxBonus); } }
+	float Assist01 { get { return Mathf.Clamp01(AssistMultiplier * 0.5f); } }
 	float MinSteerAngleMultiplier
 	{
 		get
 		{
 			float comfort = Mathf.Lerp(CarConfig.MinSteerAngleMultiplier, Mathf.Max(CarConfig.MinSteerAngleMultiplier, 0.18f), RosterT);
-			return Mathf.Lerp(comfort, Mathf.Max(comfort, 0.20f), Handling01);
+			return Mathf.Lerp(comfort, Mathf.Max(comfort, 0.20f), Assist01);
 		}
 	}
 	float MaxSteerAngleMultiplier { get { return CarConfig.MaxSteerAngleMultiplier; } }
 	float MaxSpeedForMinAngleMultiplier { get { return CarConfig.MaxSpeedForMinAngleMultiplier; } }
-	float SteerAngleChangeSpeed { get { return CarConfig.SteerAngleChangeSpeed * Mathf.Lerp(1f, 1.30f, RosterT) * Mathf.Lerp(1f, 1.15f, Handling01); } }
+	float SteerAngleChangeSpeed { get { return CarConfig.SteerAngleChangeSpeed * Mathf.Lerp(1f, 1.30f, RosterT); } }
 	float MinSpeedForSteerHelp { get { return CarConfig.MinSpeedForSteerHelp; } }
-	float HelpSteerPower { get { return Mathf.Clamp01(CarConfig.HelpSteerPower + Mathf.Lerp(0f, 0.25f, RosterT) + Mathf.Lerp(0f, 0.12f, Handling01)); } }
-	float OppositeAngularVelocityHelpPower { get { return CarConfig.OppositeAngularVelocityHelpPower * Mathf.Lerp(1f, 1.60f, RosterT) * Mathf.Lerp(1f, 1.35f, Handling01); } }
-	float PositiveAngularVelocityHelpPower { get { return CarConfig.PositiveAngularVelocityHelpPower * Mathf.Lerp(1f, 1.45f, RosterT) * Mathf.Lerp(1f, 1.25f, Handling01); } }
+	float HelpSteerPower { get { return Mathf.Clamp01((CarConfig.HelpSteerPower + Mathf.Lerp(0f, 0.25f, RosterT)) * AssistMultiplier); } }
+	float OppositeAngularVelocityHelpPower { get { return CarConfig.OppositeAngularVelocityHelpPower * Mathf.Lerp(1f, 1.60f, RosterT) * AssistMultiplier; } }
+	float PositiveAngularVelocityHelpPower { get { return CarConfig.PositiveAngularVelocityHelpPower * Mathf.Lerp(1f, 1.45f, RosterT) * AssistMultiplier; } }
 	float MaxAngularVelocityHelpAngle { get { return CarConfig.MaxAngularVelocityHelpAngle; } }
 	float AngularVelucityInMaxAngle { get { return CarConfig.AngularVelucityInMaxAngle; } }
 	float AngularVelucityInMinAngle { get { return CarConfig.AngularVelucityInMinAngle; } }
@@ -97,11 +97,15 @@ public class CarController :MonoBehaviour
 	float CurrentAcceleration;
 	float CurrentBrake;
     bool InHandBrake;
-	float AccelerationBonus;
-	float TopSpeedBonus;
-	float HandlingBonus;
+	float PowerMultiplier = 1f;
+	float TopSpeedMultiplier = 1f;
+	float SteeringMultiplier = 1f;
+	float GripMultiplier = 1f;
+	float AssistMultiplier = 1f;
 	float RosterT;
 	float RosterPowerScale = 1f;
+	WheelFrictionCurve[] baseForwardFriction;
+	WheelFrictionCurve[] baseSidewaysFriction;
 
     int FirstDriveWheel;
 	int LastDriveWheel;
@@ -120,6 +124,16 @@ public class CarController :MonoBehaviour
 
 		for (int i = 0; i < Wheels.Length; i++)
 			Wheels[i].InitializeVisual ();
+
+		baseForwardFriction = new WheelFrictionCurve[Wheels.Length];
+		baseSidewaysFriction = new WheelFrictionCurve[Wheels.Length];
+		for (int i = 0; i < Wheels.Length; i++)
+		{
+			if (Wheels[i].WheelCollider == null) continue;
+			baseForwardFriction[i] = Wheels[i].WheelCollider.forwardFriction;
+			baseSidewaysFriction[i] = Wheels[i].WheelCollider.sidewaysFriction;
+		}
+		ApplyWheelTuning ();
 
 		//Set drive wheel.
 		switch (DriveType)
@@ -165,9 +179,33 @@ public class CarController :MonoBehaviour
 	{
 		RosterT = carCount <= 1 ? 0f : Mathf.Clamp01((float)carIndex / (carCount - 1));
 		RosterPowerScale = Mathf.Pow(1.625f, RosterT);
-		AccelerationBonus = CarTuningManager.GetBonus(carIndex, CarTuningStat.Acceleration);
-		TopSpeedBonus = CarTuningManager.GetBonus(carIndex, CarTuningStat.TopSpeed);
-		HandlingBonus = CarTuningManager.GetBonus(carIndex, CarTuningStat.Handling);
+
+		PowerMultiplier = CarTuningManager.GetMultiplier(CarTuningStat.Acceleration, CarTuningManager.GetLevel(carIndex, CarTuningStat.Acceleration));
+		TopSpeedMultiplier = CarTuningManager.GetMultiplier(CarTuningStat.TopSpeed, CarTuningManager.GetLevel(carIndex, CarTuningStat.TopSpeed));
+		SteeringMultiplier = CarTuningManager.GetMultiplier(CarTuningStat.Steering, CarTuningManager.GetLevel(carIndex, CarTuningStat.Steering));
+		GripMultiplier = CarTuningManager.GetMultiplier(CarTuningStat.Grip, CarTuningManager.GetLevel(carIndex, CarTuningStat.Grip));
+		AssistMultiplier = CarTuningManager.GetMultiplier(CarTuningStat.Stability, CarTuningManager.GetLevel(carIndex, CarTuningStat.Stability));
+		ApplyWheelTuning ();
+	}
+
+	private void ApplyWheelTuning ()
+	{
+		if (Wheels == null || baseForwardFriction == null || baseSidewaysFriction == null) return;
+		float forwardScale = Mathf.Lerp (1f, GripMultiplier, 0.5f);
+		for (int i = 0; i < Wheels.Length; i++)
+		{
+			WheelCollider wc = Wheels[i].WheelCollider;
+			if (wc == null) continue;
+
+			var forward = baseForwardFriction[i];
+			forward.extremumValue *= forwardScale;
+			forward.asymptoteValue *= forwardScale;
+			var sideways = baseSidewaysFriction[i];
+			sideways.extremumValue *= GripMultiplier;
+			sideways.asymptoteValue *= GripMultiplier;
+			wc.forwardFriction = forward;
+			wc.sidewaysFriction = sideways;
+		}
 	}
 
 	/// <summary>
@@ -380,7 +418,7 @@ public class CarController :MonoBehaviour
 				CurrentBrake = 0;
 
 				float motorTorqueFromRpm = MotorTorqueFromRpmCurve.Evaluate (EngineRPM * 0.001f);
-				var motorTorque = CurrentAcceleration * (motorTorqueFromRpm * (MaxMotorTorque * (1f + AccelerationBonus) * RosterPowerScale * AllGearsRatio[CurrentGearIndex]));
+				var motorTorque = CurrentAcceleration * (motorTorqueFromRpm * (MaxMotorTorque * PowerMultiplier * RosterPowerScale * AllGearsRatio[CurrentGearIndex]));
 				if (Mathf.Abs (minRPM) * AllGearsRatio[CurrentGearIndex] > MaxRPM)
 				{
 					motorTorque = 0;

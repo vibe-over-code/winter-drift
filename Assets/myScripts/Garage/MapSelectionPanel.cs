@@ -275,6 +275,12 @@ public sealed class MapSelectionPanel : MonoBehaviour
         if (selector != null) selector.WatchRewardedAd();
     }
 
+    public void ShowAdUnavailable(string message = "??????? ??????????. ?????????? ?????.")
+    {
+        SetShopMessage(message);
+        SetRewardedButtonVisible(true);
+    }
+
     private MapDefinition GetSelectedMap()
     {
         if (maps == null || maps.Length == 0) return null;

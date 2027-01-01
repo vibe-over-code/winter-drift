@@ -35,10 +35,21 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     private static GarageCarAndMapSelector instance;
     private GameObject carToSpawn;
     private bool waitingForMap;
+    private const float RewardedLoadTimeoutSeconds = 10f;
+    private const float RewardedShowOpenTimeoutSeconds = 8f;
+    private const float RewardedShowMaxDurationSeconds = 90f;
+
     private RewardedAdLoader rewardedAdLoader;
     private RewardedAd rewardedAd;
     private bool waitingForRewardedAd;
+    private bool rewardedAdLoading;
+    private bool rewardedAdShown;
+    private bool rewardedAdAudioMuted;
     private bool rewardGranted;
+    private int rewardedLoadGeneration;
+    private int rewardedShowGeneration;
+    private Coroutine rewardedLoadTimeoutRoutine;
+    private Coroutine rewardedShowTimeoutRoutine;
     private System.Action rewardedPointsCallback;
     private float previousListenerVolume = 1f;
     private CarTuningMenu comfortMenu;
@@ -284,61 +295,249 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
     private void PrepareRewardedAd()
     {
-        rewardedAdLoader = new RewardedAdLoader();
+        if (rewardedAdLoader == null)
+        {
+            try
+            {
+                rewardedAdLoader = new RewardedAdLoader();
+            }
+            catch (System.Exception e)
+            {
+                rewardedAdLoader = null;
+                Debug.LogWarning($"[WinterDrift] Failed to create rewarded ad loader: {e.Message}");
+            }
+        }
         LoadRewardedAd();
     }
 
     private void LoadRewardedAd()
     {
-        if (!YandexAdsConfig.HasStoredConsent) return;
-        if (rewardedAdLoader == null || rewardedAd != null) return;
+        if (!YandexAdsConfig.HasStoredConsent)
+        {
+            HandleRewardedAdUnavailable("ads consent is not resolved");
+            return;
+        }
+        if (rewardedAd != null || rewardedAdLoading) return;
+
+        if (rewardedAdLoader == null)
+        {
+            try
+            {
+                rewardedAdLoader = new RewardedAdLoader();
+            }
+            catch (System.Exception e)
+            {
+                rewardedAdLoader = null;
+                HandleRewardedAdUnavailable(e.Message);
+                return;
+            }
+        }
+
         string adUnitId = YandexAdsConfig.RewardedAdUnitId;
         if (string.IsNullOrEmpty(adUnitId))
         {
             Debug.LogWarning("[WinterDrift] Rewarded ad ID is empty. Fill Resources/YandexAdsConfig.asset.");
-            waitingForRewardedAd = false;
-            rewardedPointsCallback = null;
+            HandleRewardedAdUnavailable("ad unit id is empty");
             return;
         }
-        rewardedAdLoader.LoadAd(
-            new AdRequest(adUnitId),
-            ad =>
-            {
-                rewardedAd = ad;
-                if (waitingForRewardedAd) ShowRewardedAd();
-            },
-            error =>
-            {
-                Debug.LogWarning($"[WinterDrift] Rewarded ad failed to load: {error.Message}");
-                if (waitingForRewardedAd)
-                {
-                    waitingForRewardedAd = false;
-                    rewardedPointsCallback = null;
-                }
-            });
+
+        int generation = ++rewardedLoadGeneration;
+        rewardedAdLoading = true;
+        try
+        {
+            rewardedAdLoader.LoadAd(
+                new AdRequest(adUnitId),
+                ad => OnRewardedAdLoaded(generation, ad),
+                error => OnRewardedAdLoadFailed(generation, error));
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"[WinterDrift] Rewarded ad failed to load: {e.Message}");
+            if (generation == rewardedLoadGeneration)
+                HandleRewardedAdUnavailable(e.Message);
+            return;
+        }
+
+        CancelRewardedLoadTimeout();
+        rewardedLoadTimeoutRoutine = StartCoroutine(RewardedLoadTimeout(generation));
+    }
+
+    private void OnRewardedAdLoaded(int generation, RewardedAd ad)
+    {
+        if (generation != rewardedLoadGeneration)
+        {
+            if (ad != null) ad.Destroy();
+            return;
+        }
+        CancelRewardedLoadTimeout();
+        rewardedAdLoading = false;
+        if (ad == null)
+        {
+            HandleRewardedAdUnavailable("loaded ad is null");
+            return;
+        }
+        if (rewardedAd != null)
+        {
+            ad.Destroy();
+            return;
+        }
+        rewardedAd = ad;
+        if (waitingForRewardedAd) ShowRewardedAd();
+    }
+
+    private void OnRewardedAdLoadFailed(int generation, AdFailedToLoadEventArgs error)
+    {
+        if (generation != rewardedLoadGeneration) return;
+        CancelRewardedLoadTimeout();
+        rewardedAdLoading = false;
+        Debug.LogWarning($"[WinterDrift] Rewarded ad failed to load: {error?.Message}");
+        HandleRewardedAdUnavailable(error?.Message ?? "load failed");
+    }
+
+    private IEnumerator RewardedLoadTimeout(int generation)
+    {
+        yield return new WaitForSecondsRealtime(RewardedLoadTimeoutSeconds);
+        if (generation != rewardedLoadGeneration || !rewardedAdLoading) yield break;
+
+        rewardedLoadGeneration++;
+        rewardedAdLoading = false;
+        rewardedLoadTimeoutRoutine = null;
+        try
+        {
+            if (rewardedAdLoader != null) rewardedAdLoader.CancelLoading();
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"[WinterDrift] Rewarded ad cancel failed: {e.Message}");
+        }
+        Debug.LogWarning("[WinterDrift] Rewarded ad load timed out.");
+        HandleRewardedAdUnavailable("load timed out");
+    }
+
+    private void HandleRewardedAdUnavailable(string reason)
+    {
+        CancelRewardedLoadTimeout();
+        rewardedAdLoading = false;
+        bool wasWaiting = waitingForRewardedAd || rewardedPointsCallback != null;
+        waitingForRewardedAd = false;
+        rewardedPointsCallback = null;
+        if (!wasWaiting) return;
+
+        Debug.LogWarning($"[WinterDrift] Rewarded ad unavailable: {reason}");
+        const string message = "??????? ??????????. ?????????? ?????.";
+        if (shopMessageText != null)
+        {
+            shopMessageText.text = message;
+            shopMessageText.gameObject.SetActive(true);
+        }
+        if (mapSelectionPanel != null) mapSelectionPanel.ShowAdUnavailable(message);
+        if (comfortMenu != null) comfortMenu.NotifyAdUnavailable();
+    }
+
+    private void CancelRewardedLoadTimeout()
+    {
+        if (rewardedLoadTimeoutRoutine == null) return;
+        StopCoroutine(rewardedLoadTimeoutRoutine);
+        rewardedLoadTimeoutRoutine = null;
     }
 
     private void ShowRewardedAd()
     {
-        if (rewardedAd == null) return;
+        if (rewardedAd == null)
+        {
+            HandleRewardedAdUnavailable("no loaded ad");
+            return;
+        }
 
         RewardedAd ad = rewardedAd;
         rewardedAd = null;
         waitingForRewardedAd = false;
         rewardGranted = false;
+        rewardedAdShown = false;
+        CancelRewardedShowTimeout();
+        int generation = ++rewardedShowGeneration;
         previousListenerVolume = AudioListener.volume;
+        rewardedAdAudioMuted = true;
         AudioListener.volume = 0f;
         ad.OnRewarded += OnRewarded;
+        ad.OnAdShown += OnRewardedShown;
         ad.OnAdDismissed += OnRewardedDismissed;
         ad.OnAdFailedToShow += OnRewardedFailedToShow;
-        ad.Show();
+        rewardedShowTimeoutRoutine = StartCoroutine(RewardedShowTimeout(generation, ad));
+
+        try
+        {
+            ad.Show();
+        }
+        catch (System.Exception e)
+        {
+            HandleRewardedShowFailure(ad, e.Message);
+            return;
+        }
+
 #if UNITY_EDITOR
         if (YandexAdsConfig.SimulateAdsInEditor)
         {
-        GrantReward(rewardedPoints);
-        CleanupRewardedAd(ad);
+            GrantReward(rewardedPoints);
+            CleanupRewardedAd(ad);
+            return;
         }
 #endif
+    }
+
+    private void OnRewardedShown(object sender, System.EventArgs args)
+    {
+        rewardedAdShown = true;
+    }
+
+    private IEnumerator RewardedShowTimeout(int generation, RewardedAd ad)
+    {
+        float elapsed = 0f;
+        while (generation == rewardedShowGeneration && !rewardedAdShown && elapsed < RewardedShowOpenTimeoutSeconds)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+        if (generation != rewardedShowGeneration) yield break;
+        if (!rewardedAdShown)
+        {
+            HandleRewardedShowFailure(ad, "timed out waiting for the ad to open");
+            yield break;
+        }
+
+        elapsed = 0f;
+        while (generation == rewardedShowGeneration && rewardedAdShown && elapsed < RewardedShowMaxDurationSeconds)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+        if (generation != rewardedShowGeneration) yield break;
+        if (rewardedAdShown)
+            HandleRewardedShowFailure(ad, "timed out waiting for the ad to close");
+    }
+
+    private void HandleRewardedShowFailure(RewardedAd ad, string message)
+    {
+        Debug.LogWarning($"[WinterDrift] Rewarded ad failed to show: {message}");
+        waitingForRewardedAd = false;
+        rewardedPointsCallback = null;
+        CleanupRewardedAd(ad);
+        const string unavailableMessage = "??????? ??????????. ?????????? ?????.";
+        if (shopMessageText != null)
+        {
+            shopMessageText.text = unavailableMessage;
+            shopMessageText.gameObject.SetActive(true);
+        }
+        if (mapSelectionPanel != null) mapSelectionPanel.ShowAdUnavailable(unavailableMessage);
+        if (comfortMenu != null) comfortMenu.NotifyAdUnavailable();
+    }
+
+    private void CancelRewardedShowTimeout()
+    {
+        rewardedShowGeneration++;
+        if (rewardedShowTimeoutRoutine == null) return;
+        StopCoroutine(rewardedShowTimeoutRoutine);
+        rewardedShowTimeoutRoutine = null;
     }
 
     private void OnRewarded(object sender, Reward reward) => GrantReward(rewardedPoints);
@@ -364,21 +563,26 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
 
     private void OnRewardedFailedToShow(object sender, AdFailureEventArgs args)
     {
-        Debug.LogWarning($"[WinterDrift] Rewarded ad failed to show: {args.Message}");
-        rewardedPointsCallback = null;
-        CleanupRewardedAd(sender as RewardedAd);
+        HandleRewardedShowFailure(sender as RewardedAd, args?.Message);
     }
 
     private void CleanupRewardedAd(RewardedAd ad)
     {
+        CancelRewardedShowTimeout();
+        rewardedAdShown = false;
         if (ad != null)
         {
             ad.OnRewarded -= OnRewarded;
+            ad.OnAdShown -= OnRewardedShown;
             ad.OnAdDismissed -= OnRewardedDismissed;
             ad.OnAdFailedToShow -= OnRewardedFailedToShow;
             ad.Destroy();
         }
-        AudioListener.volume = previousListenerVolume;
+        if (rewardedAdAudioMuted)
+        {
+            AudioListener.volume = previousListenerVolume;
+            rewardedAdAudioMuted = false;
+        }
         LoadRewardedAd();
     }
 
@@ -420,8 +624,19 @@ public sealed class GarageCarAndMapSelector : MonoBehaviour
     private void OnDestroy()
     {
         YandexAdsConfig.ConsentResolved -= OnConsentResolved;
-        if (rewardedAdLoader != null) rewardedAdLoader.CancelLoading();
+        CancelRewardedLoadTimeout();
+        CancelRewardedShowTimeout();
+        if (rewardedAdLoader != null)
+        {
+            try { rewardedAdLoader.CancelLoading(); }
+            catch (System.Exception e) { Debug.LogWarning($"[WinterDrift] Rewarded ad cancel failed: {e.Message}"); }
+        }
         if (rewardedAd != null) rewardedAd.Destroy();
+        if (rewardedAdAudioMuted)
+        {
+            AudioListener.volume = previousListenerVolume;
+            rewardedAdAudioMuted = false;
+        }
         if (instance == this) instance = null;
     }
 }

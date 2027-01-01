@@ -5,30 +5,30 @@ using UnityEngine.UI;
 /// <summary>Garage tuning panel: shows and sells the persistent per-car upgrades.</summary>
 public sealed class CarTuningMenu : MonoBehaviour
 {
-    private const int StatCount = 3;
+    private const int StatCount = 5;
     private const float PanelWidth = 1240f;
-    private const float PanelHeight = 840f;
+    private const float PanelHeight = 900f;
+    private const float CardHeight = 116f;
+    private const float CardGap = 10f;
+    private const float CardsTop = 136f;
     private const float RevealDuration = 0.22f;
 
     private static readonly CarTuningStat[] StatOrder =
     {
         CarTuningStat.Acceleration,
         CarTuningStat.TopSpeed,
-        CarTuningStat.Handling
+        CarTuningStat.Steering,
+        CarTuningStat.Grip,
+        CarTuningStat.Stability
     };
 
     private static readonly string[] StatTitles =
     {
-        "УСКОРЕНИЕ",
+        "МОЩНОСТЬ",
         "МАКСИМАЛЬНАЯ СКОРОСТЬ",
-        "УПРАВЛЯЕМОСТЬ"
-    };
-
-    private static readonly string[] StatIconNames =
-    {
-        "icon_bolt",
-        "icon_arrow_up",
-        "icon_quality"
+        "УГОЛ ПОВОРОТА",
+        "СЦЕПЛЕНИЕ",
+        "СТАБИЛИЗАЦИЯ"
     };
 
     private static readonly Color IceWhite = new Color(0.95f, 0.985f, 1f, 1f);
@@ -60,19 +60,19 @@ public sealed class CarTuningMenu : MonoBehaviour
     private Sprite roundOutline24;
     private Sprite buttonCyan;
     private Sprite buttonGold;
-    private Sprite iconStar;
     private Sprite iconClose;
-    private Sprite[] statIcons;
 
     private TMP_Text carLabel;
     private TMP_Text pointsLabel;
     private TMP_Text footerMessage;
     private readonly TMP_Text[] levelLabels = new TMP_Text[StatCount];
-    private readonly TMP_Text[] bonusLabels = new TMP_Text[StatCount];
-    private readonly TMP_Text[] buttonLabels = new TMP_Text[StatCount];
-    private readonly Image[] upgradeImages = new Image[StatCount];
+    private readonly TMP_Text[] minusLabels = new TMP_Text[StatCount];
+    private readonly TMP_Text[] plusLabels = new TMP_Text[StatCount];
+    private readonly Image[] minusImages = new Image[StatCount];
+    private readonly Image[] plusImages = new Image[StatCount];
     private readonly Image[][] pips = new Image[StatCount][];
-    private readonly Button[] upgradeButtons = new Button[StatCount];
+    private readonly Button[] minusButtons = new Button[StatCount];
+    private readonly Button[] plusButtons = new Button[StatCount];
 
     private GameObject adOffer;
     private TMP_Text adOfferText;
@@ -161,22 +161,23 @@ public sealed class CarTuningMenu : MonoBehaviour
         }
         if (pointsLabel != null) pointsLabel.text = points.ToString();
 
+        int center = CarTuningManager.MaxLevel;
         for (int i = 0; i < StatCount; i++)
         {
             CarTuningStat stat = StatOrder[i];
             int level = CarTuningManager.GetLevel(carIndex, stat);
-            bool maxed = level >= CarTuningManager.MaxLevel;
-            int cost = CarTuningManager.GetUpgradeCost(carIndex, stat);
-            bool canBuy = unlocked && !maxed && points >= cost;
+            int minusCost = CarTuningManager.GetAdjustCost(carIndex, stat, -1);
+            int plusCost = CarTuningManager.GetAdjustCost(carIndex, stat, 1);
+            bool canMinus = CarTuningManager.CanAdjust(carIndex, stat, -1);
+            bool canPlus = CarTuningManager.CanAdjust(carIndex, stat, 1);
 
             if (levelLabels[i] != null)
-                levelLabels[i].text = $"УРОВЕНЬ {level} / {CarTuningManager.MaxLevel}";
-
-            if (bonusLabels[i] != null)
             {
-                float bonus = CarTuningManager.GetBonusForLevel(level);
-                bonusLabels[i].text = $"БОНУС +{Mathf.RoundToInt(bonus * 100f)}%";
-                bonusLabels[i].color = level > 0 ? GoldSoft : IceMuted;
+                float percent = level * CarTuningManager.GetStepPercent(stat);
+                levelLabels[i].text = level == 0
+                    ? "0"
+                    : $"{FormatSigned(level)}  ({FormatPercent(percent)})";
+                levelLabels[i].color = level > 0 ? GoldSoft : level < 0 ? IceCyan : IceMuted;
             }
 
             if (pips[i] != null)
@@ -184,25 +185,27 @@ public sealed class CarTuningMenu : MonoBehaviour
                 for (int p = 0; p < pips[i].Length; p++)
                 {
                     if (pips[i][p] == null) continue;
-                    pips[i][p].color = p < level
-                        ? (maxed ? Gold : IceCyan)
-                        : new Color(0.12f, 0.2f, 0.3f, 0.95f);
+                    bool lit = p == center
+                        || (level > 0 && p > center && p <= center + level)
+                        || (level < 0 && p < center && p >= center + level);
+                    pips[i][p].color = !lit
+                        ? new Color(0.12f, 0.2f, 0.3f, 0.95f)
+                        : p == center ? IceWhite : level > 0 ? Gold : IceCyan;
                 }
             }
 
-            if (upgradeButtons[i] != null)
-                upgradeButtons[i].interactable = unlocked && !maxed;
+            if (minusButtons[i] != null) minusButtons[i].interactable = unlocked && canMinus;
+            if (plusButtons[i] != null) plusButtons[i].interactable = unlocked && canPlus;
 
-            if (upgradeImages[i] != null)
-                upgradeImages[i].color = (canBuy || maxed) ? Color.white : new Color(1f, 0.9f, 0.74f, 0.95f);
+            if (minusImages[i] != null)
+                minusImages[i].color = (!canMinus || minusCost == 0 || points >= minusCost) ? Color.white : new Color(1f, 0.9f, 0.74f, 0.95f);
+            if (plusImages[i] != null)
+                plusImages[i].color = (!canPlus || plusCost == 0 || points >= plusCost) ? Color.white : new Color(1f, 0.9f, 0.74f, 0.95f);
 
-            if (buttonLabels[i] != null)
-            {
-                if (!unlocked) buttonLabels[i].text = "КУПИТЕ МАШИНУ";
-                else if (maxed) buttonLabels[i].text = "МАКСИМУМ";
-                else if (canBuy) buttonLabels[i].text = $"УЛУЧШИТЬ   {cost}";
-                else buttonLabels[i].text = $"НЕ ХВАТАЕТ   {Mathf.Max(0, cost - points)}";
-            }
+            if (minusLabels[i] != null)
+                minusLabels[i].text = !unlocked || !canMinus ? "−" : minusCost > 0 ? $"− {minusCost}" : "− 0";
+            if (plusLabels[i] != null)
+                plusLabels[i].text = !unlocked || !canPlus ? "+" : plusCost > 0 ? $"+ {plusCost}" : "+ 0";
         }
 
         if (footerMessage != null)
@@ -219,7 +222,18 @@ public sealed class CarTuningMenu : MonoBehaviour
         }
     }
 
-    private void UpgradeStat(CarTuningStat stat)
+    private static string FormatSigned(int value)
+    {
+        return value > 0 ? "+" + value : value.ToString();
+    }
+
+    private static string FormatPercent(float value)
+    {
+        int rounded = Mathf.RoundToInt(value);
+        return rounded > 0 ? "+" + rounded + "%" : rounded + "%";
+    }
+
+    private void AdjustStat(CarTuningStat stat, int delta)
     {
         if (selector == null) return;
         int carIndex = selector.SelectedCarIndex;
@@ -228,23 +242,23 @@ public sealed class CarTuningMenu : MonoBehaviour
             ShowStatus("Сначала купите этот автомобиль", WarningText);
             return;
         }
-        if (CarTuningManager.IsMaxed(carIndex, stat)) return;
+        if (!CarTuningManager.CanAdjust(carIndex, stat, delta)) return;
 
-        int cost = CarTuningManager.GetUpgradeCost(carIndex, stat);
-        if (selector.TotalPoints < cost)
+        int cost = CarTuningManager.GetAdjustCost(carIndex, stat, delta);
+        if (cost > 0 && selector.TotalPoints < cost)
         {
             ShowAdOffer(stat, cost);
             return;
         }
 
-        int nextLevel = CarTuningManager.GetLevel(carIndex, stat) + 1;
-        if (CarTuningManager.TryUpgrade(carIndex, stat))
+        if (CarTuningManager.TryAdjust(carIndex, stat, delta))
         {
-            ShowStatus($"Установлено: {GetStatTitle(stat)} — уровень {nextLevel}", Gold);
+            int level = CarTuningManager.GetLevel(carIndex, stat);
+            ShowStatus($"{GetStatTitle(stat)}: {FormatSigned(level)}", Gold);
             selector.RefreshSelectedCar();
             RefreshUI();
         }
-        else
+        else if (cost > 0)
         {
             ShowAdOffer(stat, cost);
         }
@@ -279,6 +293,12 @@ public sealed class CarTuningMenu : MonoBehaviour
             RefreshUI();
             ShowStatus($"Начислено +{selector.RewardedPoints} очков", Gold);
         });
+    }
+
+    public void NotifyAdUnavailable()
+    {
+        ShowStatus("??????? ??????????. ?????????? ?????.", WarningText);
+        RefreshUI();
     }
 
     private void ShowStatus(string message, Color color)
@@ -354,11 +374,7 @@ public sealed class CarTuningMenu : MonoBehaviour
         roundOutline24 = LoadSprite("UI_RoundOutline24");
         buttonCyan = LoadSprite("UI_ButtonCyan");
         buttonGold = LoadSprite("UI_ButtonGold");
-        iconStar = LoadSprite("icon_star");
         iconClose = LoadSprite("icon_close");
-        statIcons = new Sprite[StatIconNames.Length];
-        for (int i = 0; i < StatIconNames.Length; i++)
-            statIcons[i] = LoadSprite(StatIconNames[i]);
     }
 
     private static Sprite LoadSprite(string name)
@@ -378,17 +394,9 @@ public sealed class CarTuningMenu : MonoBehaviour
         Image outline = CreateImage(background.transform, "Outline", roundOutline16, new Color(0.56f, 0.86f, 1f, 0.36f), true, false);
         Stretch(outline.rectTransform);
 
-        Image icon = CreateImage(background.transform, "Icon", LoadSprite("icon_bolt"), Gold, false, false);
-        icon.preserveAspect = true;
-        rect = icon.rectTransform;
-        rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(34f, 0f);
-        rect.sizeDelta = new Vector2(28f, 28f);
-
         TMP_Text label = CreateText(background.transform, "Label", "ТЮНИНГ", bodyFont, 24f, IceWhite, TextAlignmentOptions.Center, 1f);
         Stretch(label.rectTransform);
-        label.rectTransform.offsetMin = new Vector2(54f, 0f);
+        label.rectTransform.offsetMin = new Vector2(12f, 0f);
         label.rectTransform.offsetMax = new Vector2(-12f, 0f);
 
         Button button = background.gameObject.AddComponent<Button>();
@@ -446,17 +454,17 @@ public sealed class CarTuningMenu : MonoBehaviour
         BuildCloseX(panel);
 
         for (int i = 0; i < StatCount; i++)
-            BuildStatCard(panel, i, 142f + i * (164f + 16f));
+            BuildStatCard(panel, i, CardsTop + i * (CardHeight + CardGap));
 
-        footerMessage = CreateText(panel, "FooterMessage", string.Empty, bodyFont, 24f, Gold, TextAlignmentOptions.Center, 0.5f);
-        PlaceTopCenter(footerMessage.rectTransform, 0f, 686f, 1100f, 36f);
+        footerMessage = CreateText(panel, "FooterMessage", string.Empty, bodyFont, 22f, Gold, TextAlignmentOptions.Center, 0.5f);
+        PlaceTopCenter(footerMessage.rectTransform, 0f, 766f, 1100f, 32f);
 
-        Button closeButton = CreateTextButton(panel, "CloseButton", "ЗАКРЫТЬ", buttonCyan, 28f, DarkText, 300f, 68f);
+        Button closeButton = CreateTextButton(panel, "CloseButton", "ЗАКРЫТЬ", buttonCyan, 28f, DarkText, 300f, 64f);
         RectTransform closeRect = closeButton.GetComponent<RectTransform>();
         closeRect.anchorMin = closeRect.anchorMax = new Vector2(0.5f, 1f);
         closeRect.pivot = new Vector2(0.5f, 1f);
-        closeRect.anchoredPosition = new Vector2(0f, -734f);
-        closeRect.sizeDelta = new Vector2(300f, 68f);
+        closeRect.anchoredPosition = new Vector2(0f, -800f);
+        closeRect.sizeDelta = new Vector2(300f, 64f);
         closeButton.onClick.AddListener(ClosePanel);
 
         BuildAdOffer(parent);
@@ -537,18 +545,10 @@ public sealed class CarTuningMenu : MonoBehaviour
         Image outline = CreateImage(background.transform, "Outline", roundOutline16, new Color(1f, 0.84f, 0.5f, 0.45f), true, false);
         Stretch(outline.rectTransform);
 
-        Image star = CreateImage(background.transform, "Star", iconStar, Gold, false, false);
-        star.preserveAspect = true;
-        rect = star.rectTransform;
-        rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(34f, 0f);
-        rect.sizeDelta = new Vector2(30f, 30f);
-
-        pointsLabel = CreateText(background.transform, "Points", "0", numberFont, 36f, GoldSoft, TextAlignmentOptions.MidlineLeft);
+        pointsLabel = CreateText(background.transform, "Points", "0", numberFont, 36f, GoldSoft, TextAlignmentOptions.Center);
         Stretch(pointsLabel.rectTransform);
-        pointsLabel.rectTransform.offsetMin = new Vector2(62f, 0f);
-        pointsLabel.rectTransform.offsetMax = new Vector2(-14f, 0f);
+        pointsLabel.rectTransform.offsetMin = new Vector2(12f, 0f);
+        pointsLabel.rectTransform.offsetMax = new Vector2(-12f, 0f);
     }
 
     private void BuildCloseX(Transform parent)
@@ -583,77 +583,64 @@ public sealed class CarTuningMenu : MonoBehaviour
         cardRect.anchorMin = cardRect.anchorMax = new Vector2(0f, 1f);
         cardRect.pivot = new Vector2(0f, 1f);
         cardRect.anchoredPosition = new Vector2(40f, -top);
-        cardRect.sizeDelta = new Vector2(1160f, 164f);
+        cardRect.sizeDelta = new Vector2(1160f, CardHeight);
 
         Image cardOutline = CreateImage(card.transform, "Outline", roundOutline16, CardOutline, true, false);
         Stretch(cardOutline.rectTransform);
 
-        Image iconPlate = CreateImage(card.transform, "IconPlate", round16, new Color(0.1f, 0.26f, 0.42f, 0.78f), true, false);
-        RectTransform iconRect = iconPlate.rectTransform;
-        iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 1f);
-        iconRect.pivot = new Vector2(0f, 1f);
-        iconRect.anchoredPosition = new Vector2(26f, -42f);
-        iconRect.sizeDelta = new Vector2(80f, 80f);
+        TMP_Text title = CreateText(card.transform, "Title", StatTitles[index], bodyFont, 28f, IceWhite, TextAlignmentOptions.MidlineLeft, 0.5f);
+        PlaceTopLeft(title.rectTransform, 24f, 16f, 740f, 38f);
 
-        Image iconOutline = CreateImage(iconPlate.transform, "Outline", roundOutline16, new Color(0.56f, 0.86f, 1f, 0.35f), true, false);
-        Stretch(iconOutline.rectTransform);
+        levelLabels[index] = CreateText(card.transform, "Value", "0", bodyFont, 23f, IceMuted, TextAlignmentOptions.MidlineLeft, 0.3f);
+        PlaceTopLeft(levelLabels[index].rectTransform, 24f, 60f, 165f, 32f);
 
-        Sprite iconSprite = statIcons != null && index < statIcons.Length ? statIcons[index] : null;
-        Image icon = CreateImage(iconPlate.transform, "Icon", iconSprite, index == 2 ? IceCyan : Gold, false, false);
-        icon.preserveAspect = true;
-        RectTransform iconInnerRect = icon.rectTransform;
-        iconInnerRect.anchorMin = iconInnerRect.anchorMax = new Vector2(0.5f, 0.5f);
-        iconInnerRect.pivot = new Vector2(0.5f, 0.5f);
-        iconInnerRect.anchoredPosition = Vector2.zero;
-        iconInnerRect.sizeDelta = new Vector2(42f, 42f);
-
-        TMP_Text title = CreateText(card.transform, "Title", StatTitles[index], bodyFont, 32f, IceWhite, TextAlignmentOptions.MidlineLeft, 0.5f);
-        PlaceTopLeft(title.rectTransform, 132f, 22f, 640f, 48f);
-
-        levelLabels[index] = CreateText(card.transform, "Level", "УРОВЕНЬ 0 / 4", bodyFont, 22f, IceCyan, TextAlignmentOptions.MidlineLeft, 0.5f);
-        PlaceTopLeft(levelLabels[index].rectTransform, 132f, 82f, 280f, 32f);
-
-        bonusLabels[index] = CreateText(card.transform, "Bonus", "БОНУС +0%", bodyFont, 22f, IceMuted, TextAlignmentOptions.MidlineLeft, 0.5f);
-        PlaceTopLeft(bonusLabels[index].rectTransform, 420f, 82f, 300f, 32f);
-
-        pips[index] = new Image[CarTuningManager.MaxLevel];
-        for (int p = 0; p < CarTuningManager.MaxLevel; p++)
+        pips[index] = new Image[CarTuningManager.MaxLevel * 2 + 1];
+        for (int p = 0; p < pips[index].Length; p++)
         {
             Image pip = CreateImage(card.transform, "Pip" + p, round8, new Color(0.12f, 0.2f, 0.3f, 0.95f), true, false);
-            PlaceTopLeft(pip.rectTransform, 132f + p * 72f, 124f, 64f, 14f);
+            PlaceTopLeft(pip.rectTransform, 194f + p * 20f, 72f, 17f, 10f);
             pips[index][p] = pip;
         }
 
-        Button upgrade = CreateImageButton(card.transform, "UpgradeButton", buttonGold, index);
-        RectTransform upgradeRect = upgrade.GetComponent<RectTransform>();
-        upgradeRect.anchorMin = upgradeRect.anchorMax = new Vector2(1f, 1f);
-        upgradeRect.pivot = new Vector2(1f, 1f);
-        upgradeRect.anchoredPosition = new Vector2(-28f, -46f);
-        upgradeRect.sizeDelta = new Vector2(340f, 72f);
-        upgradeButtons[index] = upgrade;
+        Button minus = CreateAdjustButton(card.transform, "MinusButton", buttonCyan, index, -1);
+        RectTransform minusRect = minus.GetComponent<RectTransform>();
+        minusRect.anchorMin = minusRect.anchorMax = new Vector2(1f, 1f);
+        minusRect.pivot = new Vector2(1f, 1f);
+        minusRect.anchoredPosition = new Vector2(-194f, -24f);
+        minusRect.sizeDelta = new Vector2(160f, 68f);
 
-        Image buttonStar = CreateImage(upgrade.transform, "Star", iconStar, new Color(0.09f, 0.08f, 0.16f, 1f), false, false);
-        buttonStar.preserveAspect = true;
-        RectTransform starRect = buttonStar.rectTransform;
-        starRect.anchorMin = starRect.anchorMax = new Vector2(0f, 0.5f);
-        starRect.pivot = new Vector2(0.5f, 0.5f);
-        starRect.anchoredPosition = new Vector2(32f, 0f);
-        starRect.sizeDelta = new Vector2(28f, 28f);
-
-        buttonLabels[index] = CreateText(upgrade.transform, "Label", "УЛУЧШИТЬ", bodyFont, 24f, new Color(0.07f, 0.09f, 0.16f, 1f), TextAlignmentOptions.Center, 0.5f);
-        Stretch(buttonLabels[index].rectTransform);
-        buttonLabels[index].rectTransform.offsetMin = new Vector2(56f, 0f);
-        buttonLabels[index].rectTransform.offsetMax = new Vector2(-10f, 0f);
+        Button plus = CreateAdjustButton(card.transform, "PlusButton", buttonGold, index, 1);
+        RectTransform plusRect = plus.GetComponent<RectTransform>();
+        plusRect.anchorMin = plusRect.anchorMax = new Vector2(1f, 1f);
+        plusRect.pivot = new Vector2(1f, 1f);
+        plusRect.anchoredPosition = new Vector2(-22f, -24f);
+        plusRect.sizeDelta = new Vector2(160f, 68f);
     }
 
-    private Button CreateImageButton(Transform parent, string name, Sprite sprite, int statIndex)
+    private Button CreateAdjustButton(Transform parent, string name, Sprite sprite, int statIndex, int delta)
     {
         Image image = CreateImage(parent, name, sprite, Color.white, true, true);
-        upgradeImages[statIndex] = image;
         Button button = image.gameObject.AddComponent<Button>();
         ApplyButtonColors(button, image, Color.white, new Color(1f, 0.99f, 0.94f, 1f), new Color(1f, 0.9f, 0.72f, 1f));
         CarTuningStat stat = StatOrder[statIndex];
-        button.onClick.AddListener(() => UpgradeStat(stat));
+        button.onClick.AddListener(() => AdjustStat(stat, delta));
+        if (delta < 0)
+        {
+            minusImages[statIndex] = image;
+            minusButtons[statIndex] = button;
+        }
+        else
+        {
+            plusImages[statIndex] = image;
+            plusButtons[statIndex] = button;
+        }
+
+        TMP_Text label = CreateText(image.transform, "Label", delta > 0 ? "+" : "−", bodyFont, 21f, new Color(0.07f, 0.09f, 0.16f, 1f), TextAlignmentOptions.Center, 0.3f);
+        Stretch(label.rectTransform);
+        label.rectTransform.offsetMin = new Vector2(8f, 0f);
+        label.rectTransform.offsetMax = new Vector2(-8f, 0f);
+        if (delta < 0) minusLabels[statIndex] = label;
+        else plusLabels[statIndex] = label;
         return button;
     }
 

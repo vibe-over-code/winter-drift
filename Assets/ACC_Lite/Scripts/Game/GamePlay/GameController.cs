@@ -44,11 +44,19 @@ public class GameController :MonoBehaviour
 	bool m_RaceStarted;
 	bool m_RaceEnded;
 	bool m_RaceEnding;
+	const float RewardedLoadTimeoutSeconds = 10f;
+	const float RewardedShowOpenTimeoutSeconds = 8f;
+	const float RewardedShowMaxDurationSeconds = 90f;
 	RewardedAdLoader m_RewardedAdLoader;
 	RewardedAd m_RewardedAd;
 	bool m_RewardedAdLoading;
 	bool m_RewardedAdRequested;
 	bool m_RewardedAdRewardGranted;
+	bool m_RewardedAdShown;
+	int m_RewardedLoadGeneration;
+	int m_RewardedShowGeneration;
+	Coroutine m_RewardedLoadTimeoutRoutine;
+	Coroutine m_RewardedShowTimeoutRoutine;
 	bool m_OfferActive;
 	float m_OfferTimeRemaining;
 	float m_PreviousListenerVolume = 1f;
@@ -334,59 +342,183 @@ public class GameController :MonoBehaviour
 
 	private void PrepareRewardedAd()
 	{
-		m_RewardedAdLoader = new RewardedAdLoader();
+		if (m_RewardedAdLoader == null)
+		{
+			try
+			{
+				m_RewardedAdLoader = new RewardedAdLoader();
+			}
+			catch (Exception e)
+			{
+				m_RewardedAdLoader = null;
+				Debug.LogWarning($"[WinterDrift] Failed to create rewarded ad loader: {e.Message}");
+			}
+		}
 		LoadRewardedAd();
 	}
 
 	private void LoadRewardedAd()
 	{
-		if (!YandexAdsConfig.HasStoredConsent) return;
-		if (m_RewardedAdLoader == null || m_RewardedAd != null || m_RewardedAdLoading) return;
+		if (!YandexAdsConfig.HasStoredConsent)
+		{
+			Debug.LogWarning("[WinterDrift] Rewarded ad requested before ads consent was resolved.");
+			FailRewardedAdRequest();
+			return;
+		}
+		if (m_RewardedAd != null || m_RewardedAdLoading) return;
+
+		if (m_RewardedAdLoader == null)
+		{
+			try
+			{
+				m_RewardedAdLoader = new RewardedAdLoader();
+			}
+			catch (Exception e)
+			{
+				m_RewardedAdLoader = null;
+				Debug.LogWarning($"[WinterDrift] Failed to create rewarded ad loader: {e.Message}");
+				FailRewardedAdRequest();
+				return;
+			}
+		}
+
 		string adUnitId = YandexAdsConfig.RewardedAdUnitId;
 		if (string.IsNullOrEmpty(adUnitId))
 		{
 			Debug.LogWarning("[WinterDrift] Rewarded ad ID is empty. Fill Resources/YandexAdsConfig.asset.");
-			if (m_RewardedAdRequested)
+			FailRewardedAdRequest();
+			return;
+		}
+
+		int generation = ++m_RewardedLoadGeneration;
+		m_RewardedAdLoading = true;
+		try
+		{
+			m_RewardedAdLoader.LoadAd(
+				new AdRequest(adUnitId),
+				onLoaded: ad => OnRewardedAdLoaded(generation, ad),
+				onFailed: error => OnRewardedAdLoadFailed(generation, error));
+		}
+		catch (Exception e)
+		{
+			Debug.LogWarning($"[WinterDrift] Yandex rewarded ad load failed: {e.Message}");
+			if (generation == m_RewardedLoadGeneration)
 			{
-				m_RewardedAdRequested = false;
-				ReturnToFirstScene();
+				m_RewardedAdLoading = false;
+				FailRewardedAdRequest();
 			}
 			return;
 		}
-		m_RewardedAdLoading = true;
-		m_RewardedAdLoader.LoadAd(
-			new AdRequest(adUnitId),
-			onLoaded: ad =>
-			{
-				m_RewardedAdLoading = false;
-				m_RewardedAd = ad;
-				if (m_RewardedAdRequested) ShowRewardedAd();
-			},
-			onFailed: error =>
-			{
-				m_RewardedAdLoading = false;
-				Debug.LogWarning($"[WinterDrift] Yandex rewarded ad failed to load: {error.Message}");
-				if (m_RewardedAdRequested)
-				{
-					m_RewardedAdRequested = false;
-					ReturnToFirstScene();
-				}
-			});
+
+		CancelRewardedLoadTimeout();
+		m_RewardedLoadTimeoutRoutine = StartCoroutine(RewardedLoadTimeout(generation));
+	}
+
+	private void OnRewardedAdLoaded(int generation, RewardedAd ad)
+	{
+		if (generation != m_RewardedLoadGeneration)
+		{
+			if (ad != null) ad.Destroy();
+			return;
+		}
+		CancelRewardedLoadTimeout();
+		m_RewardedAdLoading = false;
+		if (m_RewardedAd != null)
+		{
+			if (ad != null) ad.Destroy();
+			return;
+		}
+		m_RewardedAd = ad;
+		if (m_RewardedAdRequested) ShowRewardedAd();
+	}
+
+	private void OnRewardedAdLoadFailed(int generation, AdFailedToLoadEventArgs error)
+	{
+		if (generation != m_RewardedLoadGeneration) return;
+		CancelRewardedLoadTimeout();
+		m_RewardedAdLoading = false;
+		Debug.LogWarning($"[WinterDrift] Yandex rewarded ad failed to load: {error?.Message}");
+		if (m_RewardedAdRequested)
+		{
+			m_RewardedAdRequested = false;
+			ReturnToFirstScene();
+		}
+	}
+
+	private IEnumerator RewardedLoadTimeout(int generation)
+	{
+		yield return new WaitForSecondsRealtime(RewardedLoadTimeoutSeconds);
+		if (generation != m_RewardedLoadGeneration || !m_RewardedAdLoading) yield break;
+
+		m_RewardedLoadGeneration++;
+		m_RewardedAdLoading = false;
+		m_RewardedLoadTimeoutRoutine = null;
+		try
+		{
+			if (m_RewardedAdLoader != null) m_RewardedAdLoader.CancelLoading();
+		}
+		catch (Exception e)
+		{
+			Debug.LogWarning($"[WinterDrift] Rewarded ad cancel failed: {e.Message}");
+		}
+		Debug.LogWarning("[WinterDrift] Yandex rewarded ad load timed out.");
+		if (m_RewardedAdRequested)
+		{
+			m_RewardedAdRequested = false;
+			ReturnToFirstScene();
+		}
+	}
+
+	private void FailRewardedAdRequest()
+	{
+		CancelRewardedLoadTimeout();
+		m_RewardedAdLoading = false;
+		if (m_RewardedAdRequested)
+		{
+			m_RewardedAdRequested = false;
+			ReturnToFirstScene();
+		}
+	}
+
+	private void CancelRewardedLoadTimeout()
+	{
+		if (m_RewardedLoadTimeoutRoutine == null) return;
+		StopCoroutine(m_RewardedLoadTimeoutRoutine);
+		m_RewardedLoadTimeoutRoutine = null;
 	}
 
 	private void ShowRewardedAd()
 	{
-		if (m_RewardedAd == null) return;
+		if (m_RewardedAd == null)
+		{
+			FailRewardedAdRequest();
+			return;
+		}
 
 		RewardedAd ad = m_RewardedAd;
 		m_RewardedAd = null;
 		m_RewardedAdRequested = false;
 		m_RewardedAdRewardGranted = false;
+		m_RewardedAdShown = false;
+		CancelRewardedShowTimeout();
+		int generation = ++m_RewardedShowGeneration;
 		MuteAudioForAd();
 		ad.OnRewarded += OnRewardedAdReward;
+		ad.OnAdShown += OnRewardedAdShown;
 		ad.OnAdDismissed += OnRewardedAdDismissed;
 		ad.OnAdFailedToShow += OnRewardedAdFailedToShow;
-		ad.Show();
+		m_RewardedShowTimeoutRoutine = StartCoroutine(RewardedShowTimeout(generation, ad));
+
+		try
+		{
+			ad.Show();
+		}
+		catch (Exception e)
+		{
+			HandleRewardedShowFailure(ad, e.Message);
+			return;
+		}
+
 		#if UNITY_EDITOR
 		// The Yandex SDK dummy client does not emit ad callbacks in the Editor.
 		if (YandexAdsConfig.SimulateAdsInEditor)
@@ -395,7 +527,45 @@ public class GameController :MonoBehaviour
 			CleanupRewardedAd(ad);
 			ReturnToFirstScene();
 		}
-#endif
+		#endif
+	}
+
+	private void OnRewardedAdShown(object sender, System.EventArgs args)
+	{
+		m_RewardedAdShown = true;
+	}
+
+	private IEnumerator RewardedShowTimeout(int generation, RewardedAd ad)
+	{
+		float elapsed = 0f;
+		while (generation == m_RewardedShowGeneration && !m_RewardedAdShown && elapsed < RewardedShowOpenTimeoutSeconds)
+		{
+			elapsed += Time.unscaledDeltaTime;
+			yield return null;
+		}
+		if (generation != m_RewardedShowGeneration) yield break;
+		if (!m_RewardedAdShown)
+		{
+			HandleRewardedShowFailure(ad, "timed out waiting for the ad to open");
+			yield break;
+		}
+
+		elapsed = 0f;
+		while (generation == m_RewardedShowGeneration && m_RewardedAdShown && elapsed < RewardedShowMaxDurationSeconds)
+		{
+			elapsed += Time.unscaledDeltaTime;
+			yield return null;
+		}
+		if (generation != m_RewardedShowGeneration) yield break;
+		if (m_RewardedAdShown)
+			HandleRewardedShowFailure(ad, "timed out waiting for the ad to close");
+	}
+
+	private void HandleRewardedShowFailure(RewardedAd ad, string message)
+	{
+		Debug.LogWarning($"[WinterDrift] Yandex rewarded ad failed to show: {message}");
+		CleanupRewardedAd(ad);
+		ReturnToFirstScene();
 	}
 
 	private void OnRewardedAdReward(object sender, Reward reward)
@@ -421,16 +591,25 @@ public class GameController :MonoBehaviour
 
 	private void OnRewardedAdFailedToShow(object sender, AdFailureEventArgs args)
 	{
-		Debug.LogWarning($"[WinterDrift] Yandex demo rewarded ad failed to show: {args.Message}");
-		CleanupRewardedAd(sender as RewardedAd);
-		ReturnToFirstScene();
+		HandleRewardedShowFailure(sender as RewardedAd, args?.Message);
+	}
+
+	private void CancelRewardedShowTimeout()
+	{
+		m_RewardedShowGeneration++;
+		if (m_RewardedShowTimeoutRoutine == null) return;
+		StopCoroutine(m_RewardedShowTimeoutRoutine);
+		m_RewardedShowTimeoutRoutine = null;
 	}
 
 	private void CleanupRewardedAd(RewardedAd ad)
 	{
+		CancelRewardedShowTimeout();
+		m_RewardedAdShown = false;
 		if (ad != null)
 		{
 			ad.OnRewarded -= OnRewardedAdReward;
+			ad.OnAdShown -= OnRewardedAdShown;
 			ad.OnAdDismissed -= OnRewardedAdDismissed;
 			ad.OnAdFailedToShow -= OnRewardedAdFailedToShow;
 			ad.Destroy();
@@ -497,7 +676,13 @@ public class GameController :MonoBehaviour
 			AudioListener.volume = m_PreviousListenerVolume;
 			m_AudioMutedForAd = false;
 		}
-		if (m_RewardedAdLoader != null) m_RewardedAdLoader.CancelLoading();
+		CancelRewardedLoadTimeout();
+		CancelRewardedShowTimeout();
+		if (m_RewardedAdLoader != null)
+		{
+			try { m_RewardedAdLoader.CancelLoading(); }
+			catch (Exception e) { Debug.LogWarning($"[WinterDrift] Rewarded ad cancel failed: {e.Message}"); }
+		}
 		if (m_RewardedAd != null) m_RewardedAd.Destroy();
 		if (Instance == this) Instance = null;
 	}
